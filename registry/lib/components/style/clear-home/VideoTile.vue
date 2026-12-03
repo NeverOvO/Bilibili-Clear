@@ -12,7 +12,7 @@
       <input
         type="checkbox"
         :checked="selected"
-        :disabled="selectionDisabled || adding"
+        :disabled="selectionDisabled || pending"
         :aria-label="`选择视频：${item.title}`"
         @change="$emit('select-toggle')"
       />
@@ -22,26 +22,26 @@
       v-if="showWatchlaterButton"
       class="clear-video-watchlater"
       type="button"
-      :class="{ 'is-queued': queued, 'is-adding': adding, 'has-error': addError && !queued }"
-      :disabled="queued || selectionDisabled || adding"
-      :aria-label="`${watchlaterLabel}：${item.title}`"
-      :aria-busy="adding ? 'true' : 'false'"
-      @click.stop="$emit('watchlater-add')"
+      :class="{
+        'is-queued': queued,
+        'is-pending': pending,
+        'has-error': watchlaterError && !queued,
+      }"
+      :disabled="selectionDisabled || pending"
+      :aria-label="`稍后再看：${item.title}`"
+      :aria-pressed="queued ? 'true' : 'false'"
+      :aria-busy="pending ? 'true' : 'false'"
+      @click.stop="$emit('watchlater-change', !queued)"
     >
-      <svg v-if="queued" class="clear-watchlater-check" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m6 12 4 4 8-8" />
-      </svg>
-      <svg
-        v-else-if="adding"
-        class="clear-watchlater-pending"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
+      <svg v-if="pending" class="clear-watchlater-pending" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="8.5" />
         <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" />
       </svg>
+      <svg v-else-if="queued" class="clear-watchlater-check" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 12 4 4 8-8" />
+      </svg>
       <svg
-        v-else-if="addError"
+        v-else-if="watchlaterError"
         class="clear-watchlater-error"
         viewBox="0 0 24 24"
         aria-hidden="true"
@@ -54,16 +54,14 @@
         <circle cx="12" cy="12" r="8.5" />
         <path d="M12 6.5V12l3.5 2" />
       </svg>
-      <span class="clear-watchlater-tooltip" aria-hidden="true">{{
-        queued ? '已添加' : adding ? '正在添加…' : addError ? '点击重试' : '稍后再看'
-      }}</span>
+      <span class="clear-watchlater-tooltip" aria-hidden="true">{{ watchlaterLabel }}</span>
     </button>
     <span
-      v-if="showWatchlaterButton && addError && !queued"
-      class="clear-video-add-error"
+      v-if="showWatchlaterButton && watchlaterError"
+      class="clear-video-watchlater-error"
       role="alert"
-      :title="addError"
-      >添加失败，点击右上角重试</span
+      :title="watchlaterError"
+      >{{ queued ? '移除失败' : '添加失败' }}，点击右上角重试</span
     >
     <a
       class="clear-video-cover"
@@ -79,7 +77,7 @@
     >
       <img :src="item.video.cover" :alt="item.title" loading="lazy" referrerpolicy="no-referrer" />
       <span
-        v-if="item.accessBadge && !(showWatchlaterButton && addError)"
+        v-if="item.accessBadge && !(showWatchlaterButton && watchlaterError)"
         class="clear-video-access-badge"
         :title="item.accessBadge"
         >{{ item.accessBadge }}</span
@@ -147,8 +145,8 @@ export default {
     selected: { type: Boolean, default: false },
     queued: { type: Boolean, default: false },
     selectionDisabled: { type: Boolean, default: false },
-    adding: { type: Boolean, default: false },
-    addError: { type: String, default: '' },
+    pending: { type: Boolean, default: false },
+    watchlaterError: { type: String, default: '' },
   },
   computed: {
     authorUrl(): string {
@@ -167,13 +165,13 @@ export default {
       return !this.progress?.completed
     },
     watchlaterLabel(): string {
-      if (this.queued) {
-        return '已在稍后再看'
+      if (this.pending) {
+        return '正在更新…'
       }
-      if (this.adding) {
-        return '正在添加至稍后再看…'
+      if (this.watchlaterError) {
+        return this.queued ? '重试移除' : '重试添加'
       }
-      return this.addError ? `添加失败：${this.addError}，点击重试` : '添加至稍后再看'
+      return this.queued ? '取消稍后再看' : '稍后再看'
     },
     hasWatchProgress(): boolean {
       return Boolean(this.progress)
@@ -230,7 +228,7 @@ export default {
         return
       }
       event.preventDefault()
-      if (!this.selectionDisabled && !this.queued && !this.adding) {
+      if (!this.selectionDisabled && !this.queued && !this.pending) {
         this.$emit('select-toggle')
       }
     },

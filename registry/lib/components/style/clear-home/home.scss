@@ -161,7 +161,7 @@ html.clear-shorts-active {
   input:disabled { cursor: default; }
   &.is-queued { cursor: default; color: var(--ch-accent); border-color: var(--ch-accent); }
 }
-.clear-video-add-error {
+.clear-video-watchlater-error {
   position: absolute; top: 48px; right: 8px; left: 8px; z-index: 2;
   padding: 5px 8px; border-radius: 5px; background: #80261fe8; color: #fff; font-size: 12px;
 }

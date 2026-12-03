@@ -133,7 +133,7 @@
             </button>
             <button
               type="button"
-              :disabled="batchBusy || singleAdding || !selectedVideos.length"
+              :disabled="batchBusy || singleBusy || !selectedVideos.length"
               @click="submitSelected"
             >
               {{ batchBusy ? '正在添加…' : '一键添加所选' }}
@@ -157,7 +157,7 @@
             </h3>
             <button
               type="button"
-              :disabled="batchBusy || singleAdding || !unfinishedVideos(group.items).length"
+              :disabled="batchBusy || singleBusy || !unfinishedVideos(group.items).length"
               title="仅添加当前已加载的当天未看完视频，自动跳过列表中已有视频"
               @click="submitDay(group.items)"
             >
@@ -173,14 +173,14 @@
               :selectable="selectionMode"
               :selected="selectedBvids.includes(item.video.bvid)"
               :queued="watchlaterAids.includes(item.video.aid)"
-              :selection-disabled="batchBusy || Boolean(singleRequests[item.video.bvid])"
-              :adding="
-                !watchlaterAids.includes(item.video.aid) &&
-                (addingBvids.includes(item.video.bvid) || Boolean(singleRequests[item.video.bvid]))
+              :selection-disabled="batchBusy"
+              :pending="
+                Boolean(singleRequests[item.video.bvid]) ||
+                (addingBvids.includes(item.video.bvid) && !watchlaterAids.includes(item.video.aid))
               "
-              :add-error="singleErrors[item.video.bvid] || ''"
+              :watchlater-error="watchlaterErrorFor(item)"
               @select-toggle="toggleSelected(item)"
-              @watchlater-add="addSingleWatchlater(item)"
+              @watchlater-change="setSingleWatchlater(item, $event)"
             />
           </div>
         </section>
@@ -318,7 +318,12 @@ import {
   mergeFollowingItem,
 } from './following'
 import { getProgressStore } from './runtime'
-import { fetchWatchlater, addWatchlaterBatch, addWatchlaterVideo } from './watchlater'
+import {
+  addWatchlaterBatch,
+  fetchWatchlater,
+  setWatchlaterVideo,
+  type WatchlaterChanges,
+} from './watchlater'
 import { groupSuspectedPosts } from './post-filter'
 import VideoTile from './VideoTile.vue'
 import PostDay from './PostDay.vue'
@@ -415,8 +420,8 @@ export default {
       addingBvids: [] as string[],
       batchRequest: null as AbortController | null,
       singleRequests: {} as Record<string, AbortController>,
-      singleErrors: {} as Record<string, string>,
-      confirmedAdds: {} as Record<number, number>,
+      singleErrors: {} as Record<string, { queued: boolean; message: string }>,
+      recentWatchlaterChanges: new Map() as WatchlaterChanges,
       watchlaterRefreshTimer: null as number | null,
       unsubscribe: null as (() => void) | null,
       scrollRoot: null as HTMLElement | null,
@@ -491,7 +496,7 @@ export default {
         this.selectedBvids.includes(item.video.bvid),
       )
     },
-    singleAdding(): boolean {
+    singleBusy(): boolean {
       return Object.keys(this.singleRequests).length > 0
     },
   },
@@ -553,7 +558,7 @@ export default {
     this.historyRequest?.abort()
     this.watchlaterRequest?.abort()
     this.batchRequest?.abort()
-    this.cancelSingleAdds()
+    this.cancelSingleRequests()
     window.clearTimeout(this.watchlaterRefreshTimer)
     this.unsubscribe?.()
     this.disconnectFeedObservers()
@@ -1097,18 +1102,26 @@ export default {
     selectUnfinished() {
       this.selectedBvids = this.unfinishedVideos(this.videos).map(item => item.video.bvid)
     },
-    cancelSingleAdds() {
+    watchlaterErrorFor(item: FollowingItem): string {
+      const error = this.singleErrors[item.video.bvid]
+      return error && this.watchlaterAids.includes(item.video.aid) !== error.queued
+        ? error.message
+        : ''
+    },
+    cancelSingleRequests() {
       Object.values(this.singleRequests).forEach((controller: AbortController) =>
         controller.abort(),
       )
       this.singleRequests = {}
     },
-    markWatchlaterAdded(aid: number) {
-      this.$set(this.confirmedAdds, aid, Date.now() + 30000)
-      if (!this.watchlaterAids.includes(aid)) {
-        this.watchlaterAids = [...this.watchlaterAids, aid]
+    markWatchlaterChange(aid: number, queued: boolean) {
+      this.recentWatchlaterChanges.set(aid, { queued, expiresAt: Date.now() + 30000 })
+      if (this.watchlaterAids.includes(aid) !== queued) {
+        this.watchlaterAids = queued
+          ? [...this.watchlaterAids, aid]
+          : this.watchlaterAids.filter(value => value !== aid)
         if (this.watchlaterCount !== null) {
-          this.watchlaterCount++
+          this.watchlaterCount += queued ? 1 : -1
         }
       }
       this.scheduleWatchlaterSync()
@@ -1127,13 +1140,13 @@ export default {
         this.syncWatchlater()
       }, 1200)
     },
-    async addSingleWatchlater(item: FollowingItem) {
+    async setSingleWatchlater(item: FollowingItem, queued: boolean) {
       const { video } = item
       if (
         !video ||
         this.batchBusy ||
         this.singleRequests[video.bvid] ||
-        this.watchlaterAids.includes(video.aid) ||
+        this.watchlaterAids.includes(video.aid) === queued ||
         !this.active ||
         this.disposed
       ) {
@@ -1148,17 +1161,19 @@ export default {
       this.$set(this.singleRequests, video.bvid, controller)
       this.$delete(this.singleErrors, video.bvid)
       try {
-        await addWatchlaterVideo(video.aid, controller.signal)
+        await setWatchlaterVideo(video.aid, queued, controller.signal, accountId)
         if (!this.disposed && !controller.signal.aborted && this.accountId === accountId) {
-          this.markWatchlaterAdded(video.aid)
+          this.markWatchlaterChange(video.aid, queued)
+          if (queued && this.selectedBvids.includes(video.bvid)) {
+            this.selectedBvids = this.selectedBvids.filter(bvid => bvid !== video.bvid)
+          }
         }
       } catch (error) {
         if (!this.disposed && !controller.signal.aborted && this.accountId === accountId) {
-          this.$set(
-            this.singleErrors,
-            video.bvid,
-            error instanceof Error ? error.message : '添加失败，点击重试。',
-          )
+          this.$set(this.singleErrors, video.bvid, {
+            queued,
+            message: error instanceof Error ? error.message : '操作失败，请重试。',
+          })
         }
       } finally {
         if (this.singleRequests[video.bvid] === controller) {
@@ -1174,13 +1189,7 @@ export default {
     },
     async addToWatchlater(items: FollowingItem[]) {
       const videos = uniqueVideos(items)
-      if (
-        this.batchBusy ||
-        this.singleAdding ||
-        !videos.length ||
-        !this.active ||
-        !this.accountId
-      ) {
+      if (this.batchBusy || this.singleBusy || !videos.length || !this.active || !this.accountId) {
         return
       }
       if ((getUID() || '') !== this.accountId) {
@@ -1203,13 +1212,14 @@ export default {
           })),
           {
             signal: controller.signal,
+            recentChanges: this.recentWatchlaterChanges,
             onAdded: (aid: number) => {
               if (
                 !this.disposed &&
                 this.batchRequest === controller &&
                 this.accountId === accountId
               ) {
-                this.markWatchlaterAdded(aid)
+                this.markWatchlaterChange(aid, true)
               }
             },
             onProgress: (completed, total) => {
@@ -1264,7 +1274,7 @@ export default {
       this.watchlaterLoading = true
       this.watchlaterError = ''
       try {
-        const result = await fetchWatchlater(controller.signal)
+        const result = await fetchWatchlater(controller.signal, this.recentWatchlaterChanges)
         if (
           this.disposed ||
           this.watchlaterRequest !== controller ||
@@ -1272,17 +1282,8 @@ export default {
         ) {
           return
         }
-        const missing: number[] = []
-        Object.entries(this.confirmedAdds).forEach(([value, until]) => {
-          const aid = Number(value)
-          if (result.aids.includes(aid) || Number(until) <= Date.now()) {
-            this.$delete(this.confirmedAdds, aid)
-          } else {
-            missing.push(aid)
-          }
-        })
-        this.watchlaterCount = result.count + missing.length
-        this.watchlaterAids = [...new Set([...result.aids, ...missing])]
+        this.watchlaterCount = result.count
+        this.watchlaterAids = result.aids
         this.lastWatchlaterSync = Date.now()
       } catch (error) {
         if (this.watchlaterRequest === controller && !controller.signal.aborted) {
@@ -1312,11 +1313,11 @@ export default {
     },
     reload() {
       this.lotteryItem = null
-      this.cancelSingleAdds()
+      this.cancelSingleRequests()
       window.clearTimeout(this.watchlaterRefreshTimer)
       this.singleErrors = {}
       if ((getUID() || '') !== this.accountId) {
-        this.confirmedAdds = {}
+        this.recentWatchlaterChanges.clear()
       }
       this.cancelPostBodies()
       this.request?.abort()

@@ -5,6 +5,7 @@ export interface WatchlaterSnapshot {
   count: number
   aids: number[]
 }
+export type WatchlaterChanges = Map<number, { queued: boolean; expiresAt: number }>
 export interface WatchlaterBatchResult {
   added: number[]
   existing: number[]
@@ -18,11 +19,10 @@ class WatchlaterError extends Error {
 }
 interface PendingWatchlaterSnapshot {
   uid: string
-  added: Set<number>
+  changes: Map<number, { queued: boolean }>
   signal?: AbortSignal
 }
-// Retain successful additions only while a snapshot is in flight. Every reader
-// releases its set in finally, including timeout, cancellation and account changes.
+// Each in-flight reader remembers the last confirmed operation for each video.
 const pendingSnapshots = new Set<PendingWatchlaterSnapshot>()
 const requireAccount = (expected?: string) => {
   const uid = getUID() || ''
@@ -35,18 +35,26 @@ const requireAccount = (expected?: string) => {
   return uid
 }
 const abortError = () => new DOMException('操作已取消', 'AbortError')
-const reflectAddedVideo = (aid: number, uid: string, signal?: AbortSignal) => {
+const reflectWatchlaterChange = (
+  aid: number,
+  queued: boolean,
+  uid: string,
+  signal?: AbortSignal,
+) => {
   requireAccount(uid)
   if (signal?.aborted) {
     throw abortError()
   }
   for (const snapshot of pendingSnapshots) {
     if (snapshot.uid === uid && !snapshot.signal?.aborted) {
-      snapshot.added.add(aid)
+      snapshot.changes.set(aid, { queued })
     }
   }
-  if (!watchlaterList.includes(aid)) {
+  const index = watchlaterList.indexOf(aid)
+  if (queued && index === -1) {
     watchlaterList.push(aid)
+  } else if (!queued && index !== -1) {
+    watchlaterList.splice(index, 1)
   }
 }
 const request = async (path: string, uid: string, signal?: AbortSignal, body?: URLSearchParams) => {
@@ -89,9 +97,7 @@ const request = async (path: string, uid: string, signal?: AbortSignal, body?: U
     }
     if (timedOut) {
       throw new WatchlaterError(
-        body
-          ? '添加请求超时，结果未确认；刷新稍后再看数量后可重试。'
-          : '读取稍后再看超时，请重试。',
+        body ? '请求超时，请刷新稍后再看列表确认结果。' : '读取稍后再看超时，请重试。',
         true,
       )
     }
@@ -99,7 +105,7 @@ const request = async (path: string, uid: string, signal?: AbortSignal, body?: U
       throw error
     }
     throw new WatchlaterError(
-      body ? '添加请求中断，结果未确认；刷新数量后可重试。' : '无法读取稍后再看，请重试。',
+      body ? '请求中断，请刷新稍后再看列表确认结果。' : '无法读取稍后再看，请重试。',
       true,
     )
   } finally {
@@ -107,9 +113,20 @@ const request = async (path: string, uid: string, signal?: AbortSignal, body?: U
     signal?.removeEventListener('abort', abort)
   }
 }
-export const fetchWatchlater = async (signal?: AbortSignal): Promise<WatchlaterSnapshot> => {
+export const fetchWatchlater = async (
+  signal?: AbortSignal,
+  recentChanges?: WatchlaterChanges,
+): Promise<WatchlaterSnapshot> => {
   const uid = requireAccount()
-  const snapshot: PendingWatchlaterSnapshot = { uid, added: new Set(), signal }
+  const snapshot: PendingWatchlaterSnapshot = { uid, changes: new Map(), signal }
+  const now = Date.now()
+  recentChanges?.forEach((change, aid) => {
+    if (change.expiresAt > now) {
+      snapshot.changes.set(aid, change)
+    } else {
+      recentChanges.delete(aid)
+    }
+  })
   pendingSnapshots.add(snapshot)
   try {
     const data = await request('web', uid, signal)
@@ -131,15 +148,25 @@ export const fetchWatchlater = async (signal?: AbortSignal): Promise<WatchlaterS
           .filter((aid: number) => Number.isSafeInteger(aid) && aid > 0),
       ),
     ]
-    const count = Number(data.count)
-    // Keep the API ordering and append only confirmed additions absent from this
-    // older snapshot. Return the unmodified snapshot for the caller to reconcile.
-    const sharedAids = [...new Set([...aids, ...snapshot.added])]
-    watchlaterList.splice(0, watchlaterList.length, ...sharedAids)
-    return {
-      aids,
-      count: Number.isSafeInteger(count) && count >= aids.length ? count : aids.length,
+    const total = Number(data.count)
+    const count = Number.isSafeInteger(total) && total >= aids.length ? total : aids.length
+    const sharedAids = new Set(aids)
+    for (const [aid, change] of snapshot.changes) {
+      // Only a read started with this exact change can acknowledge the write.
+      if (sharedAids.has(aid) === change.queued && recentChanges?.get(aid) === change) {
+        recentChanges.delete(aid)
+      }
+      if (change.queued) {
+        sharedAids.add(aid)
+      } else {
+        sharedAids.delete(aid)
+      }
     }
+    watchlaterList.splice(0, watchlaterList.length, ...sharedAids)
+    // Callers supplying local changes need the same reconciled list and count as the cache.
+    return recentChanges
+      ? { aids: [...sharedAids], count: count + sharedAids.size - aids.length }
+      : { aids, count }
   } finally {
     pendingSnapshots.delete(snapshot)
   }
@@ -165,25 +192,39 @@ const pauseBetweenRequests = (signal?: AbortSignal) =>
     signal?.addEventListener('abort', abort, { once: true })
   })
 
-/** A cover-button click needs only the add request, not a preceding full-list read. */
-export const addWatchlaterVideo = async (aid: number, signal?: AbortSignal): Promise<void> => {
-  const uid = requireAccount()
+/** Apply the cover button's explicit target state with a single request. */
+export const setWatchlaterVideo = async (
+  aid: number,
+  queued: boolean,
+  signal?: AbortSignal,
+  expectedUid?: string,
+): Promise<void> => {
+  const uid = requireAccount(expectedUid)
   if (!Number.isSafeInteger(aid) || aid <= 0) {
     throw new WatchlaterError('视频编号无效，请刷新后重试。')
   }
   const csrf = getCsrf()
   if (!csrf) {
-    throw new WatchlaterError('登录凭据已失效，请重新登录后添加。', true)
+    throw new WatchlaterError('登录凭据已失效，请重新登录后重试。', true)
   }
-  await request('add', uid, signal, new URLSearchParams({ aid: String(aid), csrf }))
-  reflectAddedVideo(aid, uid, signal)
+  await request(
+    queued ? 'add' : 'del',
+    uid,
+    signal,
+    new URLSearchParams({ aid: String(aid), csrf }),
+  )
+  reflectWatchlaterChange(aid, queued, uid, signal)
 }
+
+export const addWatchlaterVideo = (aid: number, signal?: AbortSignal, expectedUid?: string) =>
+  setWatchlaterVideo(aid, true, signal, expectedUid)
 
 /** Only called by an explicit selection/day-add click. Never removes or clears existing entries. */
 export const addWatchlaterBatch = async (
   videos: { aid: number; bvid: string; publishedAt: number }[],
   options: {
     signal?: AbortSignal
+    recentChanges?: WatchlaterChanges
     onProgress?: (completed: number, total: number) => void
     onAdded?: (aid: number) => void
   } = {},
@@ -200,7 +241,7 @@ export const addWatchlaterBatch = async (
   if (!unique.length) {
     return result
   }
-  const snapshot = await fetchWatchlater(options.signal)
+  const snapshot = await fetchWatchlater(options.signal, options.recentChanges)
   requireAccount(uid)
   const existing = new Set(snapshot.aids)
   result.existing = unique.filter(video => existing.has(video.aid)).map(video => video.aid)
@@ -217,17 +258,7 @@ export const addWatchlaterBatch = async (
       if (index > 0) {
         await pauseBetweenRequests(options.signal)
       }
-      const csrf = getCsrf()
-      if (!csrf) {
-        throw new WatchlaterError('登录凭据已失效，请重新登录后添加。', true)
-      }
-      await request(
-        'add',
-        uid,
-        options.signal,
-        new URLSearchParams({ aid: String(video.aid), csrf }),
-      )
-      reflectAddedVideo(video.aid, uid, options.signal)
+      await addWatchlaterVideo(video.aid, options.signal, uid)
       result.added.push(video.aid)
       options.onAdded?.(video.aid)
       options.onProgress?.(

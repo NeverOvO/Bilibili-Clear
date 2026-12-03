@@ -340,6 +340,86 @@ test('an old watch-later snapshot cannot erase a confirmed single addition in th
   assert.deepEqual(shared, [6, 7])
 })
 
+test('watch-later removal retries the same video and keeps other entries intact', async () => {
+  const shared = [9]
+  const writes: string[] = []
+  const api = load(
+    'watchlater.ts',
+    {
+      '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
+      '@/components/video/watchlater': { watchlaterList: shared },
+    },
+    {
+      window: timers,
+      fetch: async (url: string, options: RequestInit) => {
+        assert.equal(options.method, 'POST')
+        assert.equal(options.credentials, 'include')
+        assert.deepEqual(Object.fromEntries(options.body as URLSearchParams), {
+          aid: '7',
+          csrf: 'local-test-csrf',
+        })
+        writes.push(new URL(url).pathname)
+        return writes.length === 2
+          ? { ok: true, json: async () => ({ code: -1, message: '稍后重试' }) }
+          : response(null)
+      },
+    },
+  )
+  await api.setWatchlaterVideo(7, true)
+  assert.deepEqual(shared, [9, 7])
+  await assert.rejects(api.setWatchlaterVideo(7, false), /稍后重试/)
+  assert.deepEqual(shared, [9, 7])
+  await api.setWatchlaterVideo(7, false)
+  assert.deepEqual(shared, [9])
+  await api.setWatchlaterVideo(7, true)
+  assert.deepEqual(shared, [9, 7])
+  assert.deepEqual(
+    writes,
+    ['add', 'del', 'del', 'add'].map(action => `/x/v2/history/toview/${action}`),
+  )
+})
+
+test('a watch-later list read started before a toggle cannot acknowledge the later removal', async () => {
+  const shared = [9]
+  const recentChanges = new Map()
+  const first = deferred<unknown>()
+  let reads = 0
+  const api = load(
+    'watchlater.ts',
+    {
+      '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
+      '@/components/video/watchlater': { watchlaterList: shared },
+    },
+    {
+      window: timers,
+      fetch: async (url: string) => {
+        if (!url.endsWith('/web')) {
+          return response(null)
+        }
+        reads++
+        if (reads === 1) {
+          return { ok: true, json: () => first.promise }
+        }
+        return reads === 2
+          ? response({ count: 2, list: [{ aid: 9 }, { aid: 7 }] })
+          : response({ count: 1, list: [{ aid: 9 }] })
+      },
+    },
+  )
+  const reading = api.fetchWatchlater(undefined, recentChanges)
+  for (const queued of [true, false]) {
+    await api.setWatchlaterVideo(7, queued)
+    recentChanges.set(7, { queued, expiresAt: Date.now() + 30000 })
+  }
+  first.resolve({ code: 0, data: { count: 1, list: [{ aid: 9 }] } })
+  const removed = { aids: [9], count: 1 }
+  assert.deepEqual(plain(await reading), removed)
+  assert.deepEqual(plain(await api.fetchWatchlater(undefined, recentChanges)), removed)
+  assert.deepEqual(shared, [9])
+  assert.deepEqual(plain(await api.fetchWatchlater(undefined, recentChanges)), removed)
+  assert.equal(recentChanges.size, 0)
+})
+
 test('watch-later batch skips existing items and submits latest publications first for native newest-add sorting', async () => {
   const submitted: number[] = []
   const api = load(

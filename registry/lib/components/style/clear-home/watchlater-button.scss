@@ -28,12 +28,13 @@
   &:hover .clear-watchlater-tooltip, &:focus-visible .clear-watchlater-tooltip {
     opacity: 1; visibility: visible;
   }
-  &.is-queued:disabled {
+  &.is-queued {
     background: #008fc6; border-color: #ffffff70; color: #fff;
-    cursor: default; opacity: 1;
+    opacity: 1;
     box-shadow: 0 2px 7px #002f4c40;
+    &:not(:disabled):hover, &:focus-visible { background: #007ba9; }
   }
-  &.is-adding:disabled { background: #096c91; color: #fff; opacity: 1; }
+  &.is-pending:disabled { background: #096c91; color: #fff; opacity: 1; }
   &.has-error {
     background: #a4382f; color: #fff; border-color: #ffffff40;
     &:not(:disabled):hover, &:focus-visible { background: #862d26; }

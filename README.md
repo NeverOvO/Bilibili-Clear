@@ -146,7 +146,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次发布的改动与验证结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
+本次测试版的改动与验证结果见 [4.1.5 Beta 1 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.5.1)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

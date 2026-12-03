@@ -42,7 +42,8 @@ const stop = () => {
 
 const watchHomeFeedPreload = async (active: () => boolean, enabled: () => boolean) => {
   const anchor = await select(
-    () => (active() ? document.querySelector<HTMLElement>(preloadAnchorSelector) : (false as const)),
+    () =>
+      active() ? document.querySelector<HTMLElement>(preloadAnchorSelector) : (false as const),
     { maxRetry: 60 },
   )
   if (!anchor || !active()) {

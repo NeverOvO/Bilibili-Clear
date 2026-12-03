@@ -294,6 +294,71 @@ const onVisibilityChange = () => {
   startTimer()
 }
 
+const errorType = (value: unknown) => {
+  const name = value instanceof Error ? value.name : typeof value
+  return [
+    'Error',
+    'TypeError',
+    'RangeError',
+    'ReferenceError',
+    'SyntaxError',
+    'URIError',
+    'EvalError',
+  ].includes(name)
+    ? name
+    : 'other'
+}
+const onError = (event: ErrorEvent) => {
+  recordRuntimeDiagnostic('page-error', { type: errorType(event.error) }, true)
+}
+const onRejection = (event: PromiseRejectionEvent) => {
+  recordRuntimeDiagnostic('page-unhandled-rejection', { type: errorType(event.reason) }, true)
+}
+
+const onWatchlaterHover = (event: PointerEvent | FocusEvent) => {
+  if (!enabled || suspended || document.hidden || hoverFrame !== undefined) {
+    return
+  }
+  const now = performance.now()
+  if (now - lastHover < urgentIntervalMs || !(event.target instanceof Element)) {
+    return
+  }
+  const button = event.target.closest('.clear-video-watchlater')
+  if (!button || (event.relatedTarget instanceof Node && button.contains(event.relatedTarget))) {
+    return
+  }
+  lastHover = now
+  recordRuntimeDiagnostic(event.type === 'focusin' ? 'watchlater-focus' : 'watchlater-hover', {
+    queued: button.classList.contains('is-queued'),
+    disabled: button.hasAttribute('disabled'),
+  })
+  // This interaction has its own 5 s limit, including immediately after startup.
+  persist(true)
+  // A pair of rAF callbacks records a rendering opportunity, not a successful paint.
+  hoverFrame = window.requestAnimationFrame(() => {
+    hoverFrame = window.requestAnimationFrame(() => {
+      hoverFrame = undefined
+      recordRuntimeDiagnostic('watchlater-frame-opportunity', {
+        elapsedMs: Math.round(performance.now() - now),
+      })
+    })
+  })
+}
+
+function syncCollectionListeners() {
+  if (enabled && !suspended) {
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+    document.addEventListener('pointerover', onWatchlaterHover, { capture: true, passive: true })
+    document.addEventListener('focusin', onWatchlaterHover, { capture: true, passive: true })
+  } else {
+    window.removeEventListener('error', onError)
+    window.removeEventListener('unhandledrejection', onRejection)
+    document.removeEventListener('pointerover', onWatchlaterHover, true)
+    document.removeEventListener('focusin', onWatchlaterHover, true)
+  }
+}
+
 const onPageHide = (event: PageTransitionEvent) => {
   stopTimer()
   if (enabled && current) {
@@ -331,71 +396,6 @@ const onPageShow = (event: PageTransitionEvent) => {
   recordRuntimeDiagnostic('bfcache-resume')
   persist(true)
   startTimer()
-}
-
-const errorType = (value: unknown) => {
-  const name = value instanceof Error ? value.name : typeof value
-  return [
-    'Error',
-    'TypeError',
-    'RangeError',
-    'ReferenceError',
-    'SyntaxError',
-    'URIError',
-    'EvalError',
-  ].includes(name)
-    ? name
-    : 'other'
-}
-const onError = (event: ErrorEvent) => {
-  recordRuntimeDiagnostic('page-error', { type: errorType(event.error) }, true)
-}
-const onRejection = (event: PromiseRejectionEvent) => {
-  recordRuntimeDiagnostic('page-unhandled-rejection', { type: errorType(event.reason) }, true)
-}
-
-const onWatchlaterHover = (event: PointerEvent | FocusEvent) => {
-  if (!enabled || suspended || document.hidden || hoverFrame !== undefined) {
-    return
-  }
-  const now = performance.now()
-  if (now - lastHover < urgentIntervalMs || !(event.target instanceof Element)) {
-    return
-  }
-  const button = event.target.closest('.clear-video-watchlater')
-  if (!button || (event.relatedTarget instanceof Node && button.contains(event.relatedTarget))) {
-    return
-  }
-  lastHover = now
-  recordRuntimeDiagnostic(
-    event.type === 'focusin' ? 'watchlater-focus' : 'watchlater-hover',
-    { queued: button.classList.contains('is-queued'), disabled: button.hasAttribute('disabled') },
-  )
-  // This interaction has its own 5 s limit, including immediately after startup.
-  persist(true)
-  // A pair of rAF callbacks records a rendering opportunity, not a successful paint.
-  hoverFrame = window.requestAnimationFrame(() => {
-    hoverFrame = window.requestAnimationFrame(() => {
-      hoverFrame = undefined
-      recordRuntimeDiagnostic('watchlater-frame-opportunity', {
-        elapsedMs: Math.round(performance.now() - now),
-      })
-    })
-  })
-}
-
-function syncCollectionListeners() {
-  if (enabled && !suspended) {
-    window.addEventListener('error', onError)
-    window.addEventListener('unhandledrejection', onRejection)
-    document.addEventListener('pointerover', onWatchlaterHover, { capture: true, passive: true })
-    document.addEventListener('focusin', onWatchlaterHover, { capture: true, passive: true })
-  } else {
-    window.removeEventListener('error', onError)
-    window.removeEventListener('unhandledrejection', onRejection)
-    document.removeEventListener('pointerover', onWatchlaterHover, true)
-    document.removeEventListener('focusin', onWatchlaterHover, true)
-  }
 }
 
 const exportDiagnostics = () => {

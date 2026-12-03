@@ -208,15 +208,11 @@ test('beta diagnostics cap records and close clears timers, frames and event col
 
 test('beta diagnostics start collapsed and toggle without remounting', () => {
   const h = browser()
-  const api = load(
-    'src/client/clear-home-diagnostics.ts',
-    diagnosticMocks,
-    {
-      ...h,
-      webpackGitInfo: { branch: 'beta' },
-      performance: { now: () => 500, getEntriesByType: () => [] },
-    },
-  )
+  const api = load('src/client/clear-home-diagnostics.ts', diagnosticMocks, {
+    ...h,
+    webpackGitInfo: { branch: 'beta' },
+    performance: { now: () => 500, getEntriesByType: () => [] },
+  })
   api.startHomeStartupDiagnostics()
   h.runTimer(0)
   const host = h.document.getElementById('bilibili-clear-startup-diagnostics')

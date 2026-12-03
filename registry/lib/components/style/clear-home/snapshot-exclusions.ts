@@ -64,7 +64,8 @@ export const startHomeSnapshotExclusions = () => {
   }
   const sync = () => {
     const classes = document.documentElement.classList
-    const next = classes.contains('clear-following-active') || classes.contains('clear-shorts-active')
+    const next =
+      classes.contains('clear-following-active') || classes.contains('clear-shorts-active')
     if (next === active) {
       return
     }

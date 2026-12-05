@@ -2,7 +2,8 @@
   <div class="clear-home-root">
     <div
       ref="scrollShell"
-      :class="['clear-home-shell', { 'is-following': following }]"
+      class="clear-home-shell"
+      :class="{ 'is-following': following, 'bilibili-clear-home-view': following && !shorts }"
       :inert="shorts ? '' : null"
       :aria-hidden="shorts ? 'true' : null"
       :data-html2canvas-ignore="!following || shorts ? '' : null"

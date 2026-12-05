@@ -317,6 +317,7 @@ const feedEnvironment = () => {
     {
       '@/core/utils': { getUID: () => uid },
       '@/core/observer': {},
+      '@/core/performance/runtime-diagnostics': { runtimeDiagnostics: { isEnabled: () => false } },
       './following': following,
       './runtime': {},
       './watchlater': {},

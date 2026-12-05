@@ -4,7 +4,7 @@
 
 一次安装，直接使用。Bilibili Clear 内置 37 项功能，覆盖首页、视频、动态、评论、直播和下载；每项功能都保留独立开关与选项。
 
-由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.1.4**，测试版为 **4.1.5 Beta 1**（`4.1.5.1`）。
+由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.1.4**，测试版为 **4.1.5 Beta 2**（`4.1.5.2`）。
 
 [安装](#安装) · [功能](#内置功能) · [迁移设置](#迁移已有设置) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/NeverOvO/Bilibili-Clear/issues)
 
@@ -15,6 +15,8 @@
 4.1.3 减少了极简首页的后台工作。进入极简或竖屏模式后，插件暂停对原版首页的广告扫描和推荐预加载，回到原版后恢复。播放器进度监听只在播放页面启用，无关子框架和截图专用 iframe 跳过核心初始化。
 
 使用 html2canvas 截图时，隐藏的原站首页、非当前标签列表、收起的疑似广告正文和竖屏预加载播放器会跳过克隆。重新显示的内容可以正常参与截图。
+
+测试版会把已挂载的极简首页或竖屏界面加入 B 站白屏监测的检测范围，减少误触发的整页截图。配置无法访问时，诊断日志会记录相应状态。
 
 帖子面板在首次进入时挂载，疑似广告正文在首次展开时挂载，切换后保留阅读位置。评论区、弹窗和异步样式在切换或卸载时会释放相应监听和资源。
 
@@ -47,6 +49,8 @@ Safari 试用者反馈 Beta 5 近期运行较稳定。4.1.3 经过源码审计�
 ## 卡顿诊断
 
 测试版默认开启卡顿诊断，正式版默认关闭。可在当前标签页的脚本管理器菜单选择“开启／关闭卡顿诊断”。开启后记录前台心跳延迟、页面生命周期、错误类型、繁忙的 DOM 观察器，以及“稍后再看”按钮悬停或聚焦后的绘制机会。记录仅保存在本机，内容限于事件、状态、时间和代码位置。
+
+测试版首页还会记录白屏检测目标的注册状态、监测器与截图库的加载、截图子框架的出现和移除，以及前四页关注动态的请求、数据更新和 Vue 渲染等待耗时。遇到前台心跳延迟时，可按同一会话的时间判断它与哪一段重合。浏览器支持时，日志也会记录耗时至少 250 毫秒的长任务。
 
 开关和日志按标签页、网站来源保存在会话存储中。最多保留 3 次会话，每次最多 120 条事件，旧会话最多保留 30 天。正式版可以导出当前标签页已保存的 Beta 记录，含每次会话最多 40000 字符的 Beta 启动日志。
 
@@ -82,7 +86,7 @@ Beta 2 在卡顿诊断开启时，将启动日志归入对应页面会话，复�
 
 **[安装正式版 4.1.4](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
 
-**[安装 4.1.5 Beta 1](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
+**[安装 4.1.5 Beta 2](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
 
 正式版从 `master` 获取更新，测试版从 `beta` 获取更新。已安装旧测试版时，可在脚本管理器中检查更新。切换渠道时，点击对应安装链接覆盖安装，再刷新已打开的 B 站页面即可。
 
@@ -146,7 +150,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次测试版的改动与验证结果见 [4.1.5 Beta 1 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.5.1)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
+本次测试版的改动见 [4.1.5 Beta 2 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.5.2)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

@@ -310,6 +310,7 @@
 <script lang="ts">
 import { getUID } from '@/core/utils'
 import { visibleInside } from '@/core/observer'
+import { recordRuntimeDiagnostic, runtimeDiagnostics } from '@/core/performance/runtime-diagnostics'
 import {
   fetchFollowingPage,
   fetchFollowingPostDetail,
@@ -1382,6 +1383,8 @@ export default {
       this.autoLoadArmed = false
       try {
         for (let page = 0; page < count && this.hasMore && this.active; page++) {
+          const trace = runtimeDiagnostics.isEnabled() && this.pagesLoaded < 4
+          const requestedAt = trace ? performance.now() : 0
           const result = await fetchFollowingPage(this.offset, controller.signal)
           if (this.disposed || this.request !== controller || controller.signal.aborted) {
             return
@@ -1390,6 +1393,7 @@ export default {
             this.items = []
             throw new Error('登录账号已变化，请刷新动态。')
           }
+          const receivedAt = trace ? performance.now() : 0
           const byId = new Map<string, FollowingItem>(
             this.items.map((item: FollowingItem) => [item.id, item]),
           )
@@ -1405,6 +1409,22 @@ export default {
           this.pagesLoaded++
           if (this.pagesLoaded <= 4) {
             this.prefetchPostBodies()
+          }
+          if (trace) {
+            const updatedAt = performance.now()
+            const pageNumber = this.pagesLoaded
+            const itemCount = this.items.length
+            this.$nextTick(() => {
+              if (!this.disposed && !controller.signal.aborted) {
+                recordRuntimeDiagnostic('home-feed-page-flushed', {
+                  page: pageNumber,
+                  items: itemCount,
+                  requestMs: Math.round(receivedAt - requestedAt),
+                  updateMs: Math.round(updatedAt - receivedAt),
+                  flushWaitMs: Math.round(performance.now() - updatedAt),
+                })
+              }
+            })
           }
           this.$nextTick(this.installObservers)
         }

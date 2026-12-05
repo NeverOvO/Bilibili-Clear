@@ -1,7 +1,7 @@
 <template>
   <section
     ref="dialog"
-    class="clear-shorts"
+    class="clear-shorts bilibili-clear-home-view"
     role="dialog"
     aria-modal="true"
     aria-labelledby="clear-shorts-title"

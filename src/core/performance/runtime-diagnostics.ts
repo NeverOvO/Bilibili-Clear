@@ -1,3 +1,5 @@
+import { homeViewMode, startHomeSnapshotDiagnostics } from './home-snapshot-diagnostics'
+
 type DiagnosticDetail = Record<string, string | number | boolean>
 interface DiagnosticRecord {
   at: number
@@ -37,6 +39,8 @@ let hoverFrame: number | undefined
 let lastTick = 0
 let lastWrite = 0
 let lastUrgentWrite = -Infinity
+let lastCaptureWrite = -Infinity
+let stopHomeDiagnostics: (() => void) | undefined
 let lastHover = -Infinity
 let eventWindow = 0
 let eventCount = 0
@@ -132,7 +136,14 @@ export const recordRuntimeDiagnostic = (
     }
     // Bound allocations as well as storage writes during error or observer storms.
     const interaction = event === 'watchlater-hover' || event === 'watchlater-focus'
-    if (eventCount >= 20 && !interaction) {
+    const captureCheckpoint =
+      event === 'home-capture-script-load' && now - lastCaptureWrite >= urgentIntervalMs
+    if (
+      eventCount >= 20 &&
+      !interaction &&
+      !captureCheckpoint &&
+      event !== 'foreground-heartbeat-delay'
+    ) {
       current.droppedEvents += 1
       return
     }
@@ -147,7 +158,10 @@ export const recordRuntimeDiagnostic = (
       event: event.slice(0, 80),
       detail: compactDetail(detail),
     })
-    if (urgent) {
+    if (captureCheckpoint) {
+      lastCaptureWrite = now
+      persist(true, true)
+    } else if (urgent) {
       persist(false, true)
     }
   } catch {
@@ -164,6 +178,28 @@ const stopTimer = () => {
   }
 }
 
+const syncHomeDiagnostics = (includeStartupResources = false) => {
+  if (
+    webpackGitInfo.branch === 'beta' &&
+    enabled &&
+    !suspended &&
+    current &&
+    pageType() === 'home'
+  ) {
+    stopHomeDiagnostics ??= startHomeSnapshotDiagnostics(
+      (event, detail, urgent) => {
+        if (pageType() === 'home') {
+          recordRuntimeDiagnostic(event, detail, urgent)
+        }
+      },
+      includeStartupResources,
+    )
+  } else {
+    stopHomeDiagnostics?.()
+    stopHomeDiagnostics = undefined
+  }
+}
+
 const tick = () => {
   timer = undefined
   if (!enabled || suspended || document.hidden || !current) {
@@ -172,10 +208,18 @@ const tick = () => {
   const now = performance.now()
   const delayMs = Math.round(now - lastTick - heartbeatMs)
   current.lastHeartbeatAt = Date.now()
-  current.page = pageType()
+  const page = pageType()
+  if (page !== current.page) {
+    current.page = page
+    syncHomeDiagnostics()
+  }
   if (delayMs >= 1500) {
     // A delayed timer is evidence of a stall or suspension, not attribution to this script.
-    recordRuntimeDiagnostic('foreground-heartbeat-delay', { delayMs }, true)
+    const detail: DiagnosticDetail = { delayMs, previousTickMs: Math.round(lastTick) }
+    if (page === 'home') {
+      detail.mode = homeViewMode()
+    }
+    recordRuntimeDiagnostic('foreground-heartbeat-delay', detail, true)
   }
   lastTick = now
   persist()
@@ -214,6 +258,7 @@ const beginSession = (resumed = false) => {
   sessions.push(current)
   eventWindow = 0
   eventCount = 0
+  lastCaptureWrite = -Infinity
   recordRuntimeDiagnostic('session-start', { visible: !document.hidden })
   if (resumed) {
     recordRuntimeDiagnostic('bfcache-resume')
@@ -312,7 +357,14 @@ const onError = (event: ErrorEvent) => {
   recordRuntimeDiagnostic('page-error', { type: errorType(event.error) }, true)
 }
 const onRejection = (event: PromiseRejectionEvent) => {
-  recordRuntimeDiagnostic('page-unhandled-rejection', { type: errorType(event.reason) }, true)
+  recordRuntimeDiagnostic(
+    'page-unhandled-rejection',
+    {
+      type: errorType(event.reason),
+      reasonKind: event.reason === null ? 'null' : typeof event.reason,
+    },
+    true,
+  )
 }
 
 const onWatchlaterHover = (event: PointerEvent | FocusEvent) => {
@@ -345,7 +397,7 @@ const onWatchlaterHover = (event: PointerEvent | FocusEvent) => {
   })
 }
 
-function syncCollectionListeners() {
+function syncCollectionListeners(includeStartupResources = false) {
   if (enabled && !suspended) {
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
@@ -357,6 +409,7 @@ function syncCollectionListeners() {
     document.removeEventListener('pointerover', onWatchlaterHover, true)
     document.removeEventListener('focusin', onWatchlaterHover, true)
   }
+  syncHomeDiagnostics(includeStartupResources)
 }
 
 const onPageHide = (event: PageTransitionEvent) => {
@@ -384,18 +437,17 @@ const onPageShow = (event: PageTransitionEvent) => {
       sessions = [...sessions.filter(session => session !== current), current]
     }
   }
+  if (enabled) {
+    if (current) {
+      current.lifecycle = document.hidden ? 'hidden' : 'active'
+      recordRuntimeDiagnostic('bfcache-resume')
+      persist(true)
+      startTimer()
+    } else {
+      beginSession(true)
+    }
+  }
   syncCollectionListeners()
-  if (!enabled) {
-    return
-  }
-  if (!current) {
-    beginSession(true)
-    return
-  }
-  current.lifecycle = document.hidden ? 'hidden' : 'active'
-  recordRuntimeDiagnostic('bfcache-resume')
-  persist(true)
-  startTimer()
 }
 
 const exportDiagnostics = () => {
@@ -432,10 +484,13 @@ const clear = () => {
   if (!started) {
     return
   }
+  stopHomeDiagnostics?.()
+  stopHomeDiagnostics = undefined
   sessions = []
   current = undefined
   if (enabled) {
     beginSession()
+    syncHomeDiagnostics()
   } else {
     persist(true)
   }
@@ -453,13 +508,13 @@ const setEnabled = (value: boolean) => {
   }
   enabled = value
   preference = value
-  syncCollectionListeners()
   if (enabled) {
     beginSession()
   } else {
     stopTimer()
     persist(true)
   }
+  syncCollectionListeners()
 }
 
 /** Store the generated startup summary; checkpoint only at bounded lifecycle boundaries. */
@@ -498,7 +553,7 @@ export const startRuntimeDiagnostics = () => {
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)
-    syncCollectionListeners()
+    syncCollectionListeners(true)
     if (typeof GM_registerMenuCommand === 'function') {
       GM_registerMenuCommand('导出卡顿诊断日志', download)
       GM_registerMenuCommand('清空卡顿诊断日志', clear)

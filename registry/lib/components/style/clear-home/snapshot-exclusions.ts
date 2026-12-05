@@ -1,4 +1,7 @@
 import { childList, mutationObserve } from '@/core/observer'
+import { homeViewMode } from '@/core/performance/home-snapshot-diagnostics'
+import { recordRuntimeDiagnostic } from '@/core/performance/runtime-diagnostics'
+import { startHomeWhiteScreenSupport } from './white-screen'
 
 // Keep this list aligned with the native roots hidden by home.scss. display:none
 // does not stop html2canvas's synchronous DOM cloning and computed-style copying.
@@ -17,11 +20,21 @@ const nativeRoots = [
 const ignoreAttribute = 'data-html2canvas-ignore'
 const ownedMarker = 'bilibili-clear-hidden-home'
 
-/** Exclude only the native DOM that the replacement homepage currently hides. */
-export const startHomeSnapshotExclusions = () => {
+const recordCloneFrame = (node: Node, phase: 'added' | 'removed') => {
+  if (
+    node.nodeName === 'IFRAME' &&
+    (node as Element).matches('.html2canvas-container[data-html2canvas-ignore]')
+  ) {
+    recordRuntimeDiagnostic('home-capture-frame', { phase, mode: homeViewMode() }, true)
+  }
+}
+
+/** Keep site snapshots and white-screen checks in sync with the mounted replacement view. */
+export const startHomeSnapshotExclusions = (view: Element) => {
   const owned = new Set<Element>()
   let active = false
   let bodyObserver: MutationObserver | undefined
+  let stopWhiteScreenSupport: (() => void) | undefined
   let rootsChanged = false
   const release = (element: Element) => {
     // Preserve attributes that already existed or were subsequently changed by others.
@@ -71,11 +84,14 @@ export const startHomeSnapshotExclusions = () => {
     }
     active = next
     if (!active) {
+      stopWhiteScreenSupport?.()
+      stopWhiteScreenSupport = undefined
       bodyObserver?.disconnect()
       bodyObserver = undefined
       owned.forEach(release)
       return
     }
+    stopWhiteScreenSupport = startHomeWhiteScreenSupport(view)
     scan(document.body)
     // Native roots mount beside the replacement. Watch direct body children and
     // the marked roots' identity, not feed mutations or hover classes throughout the page.
@@ -87,10 +103,12 @@ export const startHomeSnapshotExclusions = () => {
       })
       records.forEach(record => {
         record.addedNodes.forEach(node => {
+          recordCloneFrame(node, 'added')
           if (node instanceof Element && node.isConnected) {
             scan(node)
           }
         })
+        record.removedNodes.forEach(node => recordCloneFrame(node, 'removed'))
       })
       if (rootsChanged) {
         observeRoots()
@@ -105,6 +123,7 @@ export const startHomeSnapshotExclusions = () => {
     sync,
   )
   return () => {
+    stopWhiteScreenSupport?.()
     modeObserver.disconnect()
     bodyObserver?.disconnect()
     owned.forEach(release)

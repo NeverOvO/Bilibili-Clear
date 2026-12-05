@@ -126,7 +126,7 @@ const mountHome = (current: number, signal: AbortSignal): Promise<void> => {
     recordHomeStartup('首页界面与样式加载完成')
     view = mountVueComponent(module)
     body.appendChild(view.$el)
-    stopSnapshotExclusions = startHomeSnapshotExclusions()
+    stopSnapshotExclusions = startHomeSnapshotExclusions(view.$el)
     recordHomeStartup(
       '首页视图已挂载',
       `节点已连接=${view.$el.isConnected}；极简标记=${document.documentElement.classList.contains(

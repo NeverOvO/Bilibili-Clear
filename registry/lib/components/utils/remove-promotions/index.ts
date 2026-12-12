@@ -231,17 +231,14 @@ const start = () => {
     return
   }
   let nativeActive = false
-  // Observe only the actual mode flags, including startup fallback and short-video mode.
+  // Observe only the actual home mode, including startup fallback.
   // Hidden native feeds must not keep their scanners or synthetic scroll preload alive.
   const [modeObserver] = mutationObserve(
     [document.documentElement],
     { attributes: true, attributeFilter: ['class'] },
     () => {
       const classes = document.documentElement.classList
-      const needed =
-        active() &&
-        !classes.contains('clear-following-active') &&
-        !classes.contains('clear-shorts-active')
+      const needed = active() && !classes.contains('clear-following-active')
       if (needed === nativeActive) {
         return
       }

@@ -1,5 +1,30 @@
 import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
 
+// Cover previews only need the picture, not the full page/owner/episode model.
+export const fetchVideoDetails = async (aid?: string, bvid?: string, cid?: number) => {
+  const params = new URLSearchParams()
+  if (aid) {
+    params.set('aid', String(aid))
+  } else if (bvid) {
+    params.set('bvid', bvid)
+  } else {
+    throw new Error('未能获取视频编号')
+  }
+  if (cid) {
+    params.set('cid', String(cid))
+  }
+  const json = await getJsonWithCredentials(
+    'https://api.bilibili.com/x/web-interface/view?' + params,
+  )
+  if (json?.code !== 0 || !json.data || typeof json.data !== 'object') {
+    throw new Error(json?.message || '视频信息暂时不可用')
+  }
+  return json.data
+}
+
+const httpsImage = (value: unknown) =>
+  typeof value === 'string' ? value.replace(/^http:/, 'https:') : ''
+
 export interface UpInfo {
   uid: number
   name: string
@@ -125,48 +150,35 @@ export class VideoInfo {
     }
   }
   async fetchInfo() {
-    let url: string
-    if (this.aid) {
-      url = `https://api.bilibili.com/x/web-interface/view?aid=${this.aid}`
-    } else if (this.bvid) {
-      url = `https://api.bilibili.com/x/web-interface/view?bvid=${this.bvid}`
-    }
-    if (this.cid) {
-      url = `${url}&cid=${this.cid}`
-    }
-    const json = await getJsonWithCredentials(url)
-    if (json.code !== 0) {
-      throw new Error(json.message)
-    }
-    const { data } = json
+    const data = await fetchVideoDetails(this.aid, this.bvid, this.cid)
     this.aid = data.aid
     this.bvid = data.bvid
     this.cid = data.cid
     this.pubdate = data.pubdate
     this.ctime = data.ctime
     this.pageCount = data.videos
-    this.coverUrl = data.pic.replace('http:', 'https:')
+    this.coverUrl = httpsImage(data.pic)
     this.tagId = data.tid
     this.tagName = data.tname
     this.title = data.title
     this.description = data.desc
     this.up = {
-      uid: data.owner.mid,
-      name: data.owner.name,
-      faceUrl: data.owner.face.replace('http:', 'https:'),
+      uid: data.owner?.mid,
+      name: data.owner?.name,
+      faceUrl: httpsImage(data.owner?.face),
     }
-    if (data.staff) {
-      this.staffs = data.staff.map(
+    if (Array.isArray(data.staff)) {
+      this.staffs = data.staff.filter(Boolean).map(
         x =>
           <UpInfo>{
             uid: x.mid,
             name: x.name,
-            faceUrl: x.face.replace('http:', 'https:'),
+            faceUrl: httpsImage(x.face),
             role: x.title,
           },
       )
     }
-    this.pages = data.pages.map((it: any) => normalizeVideoPage(it))
+    this.pages = Array.isArray(data.pages) ? data.pages.filter(Boolean).map(normalizeVideoPage) : []
     this.ugcSeason = normalizeVideoSeason(data.ugc_season)
     this.redirectUrl = data.redirect_url
     this.stat = data.stat

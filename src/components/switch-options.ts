@@ -124,7 +124,7 @@ const newSwitchMetadataOption = <N extends string, S extends string>(
 ) => ({
   ...metadata,
   radio: metadata.radio === undefined ? false : metadata.radio,
-  dimAt: metadata.dimAt,
+  dimAt: metadata.dimAt ?? 'checked',
   componentName,
   optionDisplayName,
 })

@@ -28,7 +28,7 @@ const removeView = () => {
   stopSnapshotExclusions = undefined
   view?.unmount()
   view = undefined
-  document.documentElement.classList.remove('clear-following-active', 'clear-shorts-active')
+  document.documentElement.classList.remove('clear-following-active')
 }
 const removeEarlyStyles = () => {
   earlyStyles.forEach(style => style.remove())
@@ -70,10 +70,7 @@ const waitForBody = (signal: AbortSignal): Promise<HTMLElement | undefined> =>
 
 // The normal style lifecycle still owns these SCSS files. Bridge only the early interval.
 const prepareHomeStyles = async (current: number, signal: AbortSignal) => {
-  const definitions = [
-    { name: 'clear-home', load: () => import('./home.scss') },
-    { name: 'clear-shorts', load: () => import('./shorts.scss') },
-  ]
+  const definitions = [{ name: 'clear-home', load: () => import('./home.scss') }]
   await Promise.all(
     definitions.map(async ({ name, load }) => {
       if (document.getElementById(name) || earlyStyles.has(name)) {
@@ -229,7 +226,7 @@ export const prepareClearHome = () => {
 }
 export const component = defineComponentMetadata({
   name: 'clearHome',
-  displayName: '关注首页与竖屏模式',
+  displayName: '首页模式与观看进度',
   author: { name: 'NeverOvO', link: 'https://github.com/NeverOvO' },
   tags: [componentsTags.style, componentsTags.video],
   urlInclude: [/^https:\/\/www\.bilibili\.com\//],
@@ -243,8 +240,5 @@ export const component = defineComponentMetadata({
       dropdownEnum: { Original: '原版精简', Following: '关注极简' },
     },
   },
-  instantStyles: [
-    { name: 'clear-home', style: () => import('./home.scss') },
-    { name: 'clear-shorts', style: () => import('./shorts.scss') },
-  ],
+  instantStyles: [{ name: 'clear-home', style: () => import('./home.scss') }],
 })

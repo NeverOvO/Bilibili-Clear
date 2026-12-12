@@ -6,11 +6,6 @@
   "compatibilityVersion": "2.11.5.2",
   "components": [
     {
-      "name": "ipShow",
-      "id": "utils/ip-show",
-      "displayName": "评论区IP属地显示"
-    },
-    {
       "name": "downloadSubtitle",
       "id": "video/subtitle/download",
       "displayName": "下载字幕"
@@ -66,16 +61,6 @@
       "displayName": "直播全屏包裹"
     },
     {
-      "name": "badgeKeepalive",
-      "id": "live/badge-keepalive",
-      "displayName": "一键点亮直播间粉丝勋章"
-    },
-    {
-      "name": "checkInCenter",
-      "id": "utils/check-in-center",
-      "displayName": "签到助手"
-    },
-    {
       "name": "downloadAudio",
       "id": "utils/download-audio",
       "displayName": "下载音频"
@@ -101,29 +86,14 @@
       "displayName": "关注时间显示"
     },
     {
-      "name": "hideLivePlayerBlur",
-      "id": "live/hide-player-blur",
-      "displayName": "隐藏直播马赛克"
-    },
-    {
       "name": "simplifyLiveroom",
       "id": "style/simplify/live",
       "displayName": "简化直播间"
     },
     {
-      "name": "downloadEmoticons",
-      "id": "utils/download-emoticons",
-      "displayName": "下载表情"
-    },
-    {
       "name": "removeLiveWatermark",
       "id": "live/remove-watermark",
       "displayName": "删除直播水印"
-    },
-    {
-      "name": "deleteFeeds",
-      "id": "feeds/del-feeds",
-      "displayName": "删除动态"
     },
     {
       "name": "copyFeedsLink",
@@ -188,14 +158,19 @@
     {
       "name": "clearHome",
       "id": "style/clear-home",
-      "displayName": "关注首页与竖屏模式"
+      "displayName": "首页模式与观看进度"
     }
   ],
-  "plugins": [
-    {
-      "name": "settingsPanel.tagFilters.recentComponents",
-      "id": "settings-panel/recent-components",
-      "displayName": "设置面板 - \"最近使用\" 类别"
-    }
+  "plugins": [],
+  "retiredComponents": [
+    "ipShow",
+    "badgeKeepalive",
+    "checkInCenter",
+    "hideLivePlayerBlur",
+    "downloadEmoticons",
+    "deleteFeeds"
+  ],
+  "retiredPlugins": [
+    "settingsPanel.tagFilters.recentComponents"
   ]
 }

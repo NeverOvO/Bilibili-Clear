@@ -2,11 +2,10 @@
   <section class="settings-panel">
     <header class="settings-panel-header">
       <div class="settings-panel-mark" aria-hidden="true">
-        <ClearActionIcon name="settings" />
+        <ClearBrandIcon />
       </div>
       <div class="settings-panel-heading">
-        <h2 id="bilibili-clear-settings-title">设置</h2>
-        <span>Bilibili Clear</span>
+        <h2 id="bilibili-clear-settings-title">Bilibili Clear 设置</h2>
       </div>
       <button
         type="button"
@@ -33,7 +32,7 @@
       <div v-show="!selectedSubPage" class="settings-panel-workspace">
         <div class="settings-panel-browser">
           <div class="settings-panel-search-bar">
-            <VIcon icon="search" :size="18" aria-hidden="true" />
+            <VIcon icon="mdi-magnify" :size="18" aria-hidden="true" />
             <TextBox
               v-model="searchKeyword"
               class="settings-panel-search"
@@ -51,11 +50,12 @@
             </button>
           </div>
           <div class="settings-panel-list-heading">
-            <span class="settings-panel-category">{{ selectedTag.displayName || '全部功能' }}</span>
-            <span class="settings-panel-count">{{ renderedComponents.length }}</span>
+            <span class="settings-panel-category">{{
+              searchKeyword.trim() ? '全部搜索结果' : selectedTag.displayName
+            }}</span>
             <div class="settings-panel-search-actions">
               <VButton
-                v-for="action of searchBarActions"
+                v-for="action of visibleActions"
                 :key="action.key"
                 type="transparent"
                 icon
@@ -70,24 +70,27 @@
           </div>
           <div ref="mainContainer" class="main">
             <div ref="componentList" class="component-list">
-              <div
-                v-for="c of renderedComponents"
-                :key="c.name"
-                @click.capture="handleRowClick($event, c)"
-              >
-                <ComponentSettings
-                  :selected="isComponentSelected(c.name)"
-                  :component-data="c"
-                  :data-name="c.name"
-                  @select="selectComponent"
-                />
-              </div>
+              <section v-for="group in groups" :key="group.title" class="clear-settings-group">
+                <h3 v-if="group.title">{{ group.title }}</h3>
+                <div
+                  v-for="c of group.items"
+                  :key="c.name"
+                  @click.capture="handleRowClick($event, c)"
+                >
+                  <ComponentSettings
+                    :selected="isComponentSelected(c.name)"
+                    :component-data="c"
+                    :data-name="c.name"
+                    @select="selectComponent"
+                  />
+                </div>
+              </section>
               <div
                 v-if="renderedComponents.length === 0"
                 class="settings-panel-empty"
                 role="status"
               >
-                <VIcon icon="search" :size="28" aria-hidden="true" />
+                <VIcon icon="mdi-magnify" :size="28" aria-hidden="true" />
                 <strong>没有找到匹配的功能</strong>
                 <span>换个关键词，或选择其他分类。</span>
                 <button v-if="searchKeyword" type="button" @click="searchKeyword = ''">
@@ -98,6 +101,7 @@
           </div>
         </div>
         <div
+          v-if="selectedComponent"
           ref="detailsPanel"
           class="component-detail-panel"
           :class="{ 'has-component': componentDetailOpen }"
@@ -108,17 +112,10 @@
           "
         >
           <ComponentDetail
-            v-if="selectedComponent"
             :key="selectedComponent.name"
             :component-data="selectedComponent"
             @close="closePopper(true)"
           />
-          <div v-else class="settings-panel-detail-empty">
-            <ClearActionIcon name="settings" :size="40" />
-            <h3>按你的习惯调整 B 站</h3>
-            <p>选择一项功能，查看说明并调整选项。</p>
-            <span>功能开关与详细选项分开操作</span>
-          </div>
         </div>
       </div>
       <div v-show="selectedSubPage" class="settings-panel-sub-page">
@@ -146,9 +143,10 @@ import { deleteValue } from '@/core/utils'
 import { meta } from '@/core/meta'
 import ComponentSettings from './ComponentSettings.vue'
 import { ComponentMetadata, components } from '../component'
-import ComponentDetail from './ComponentDetail.vue'
+import { defineAsyncComponent } from 'vue'
+import ClearBrandIcon from '@/ui/clear/ClearBrandIcon.vue'
+import { featureHints, settingsGroups } from './categories'
 import ComponentTags from './ComponentTags.vue'
-import { getDescriptionText } from '../description'
 import { SearchBarAction, SearchBarActionContext, searchBarActions } from './search-bar-actions'
 import { SubPage } from './sub-pages'
 import { SettingsTag } from './tag-filter'
@@ -162,7 +160,8 @@ export default {
     VButton,
     ClearActionIcon,
     ComponentSettings,
-    ComponentDetail,
+    ClearBrandIcon,
+    ComponentDetail: defineAsyncComponent(() => import('./ComponentDetail.vue')),
     ComponentTags,
   },
   props: {
@@ -181,12 +180,25 @@ export default {
       searchKeyword: '',
       searchFilter: defaultSearchFilter,
       searchBarActions,
-      searchGeneration: 0,
       debouncedSearch: null,
       detailReturnFocus: null as HTMLElement | null,
     }
   },
   computed: {
+    groups() {
+      return settingsGroups(
+        this.searchKeyword.trim() ? '' : this.selectedTag.name,
+        this.renderedComponents,
+      )
+    },
+    visibleActions() {
+      return this.searchBarActions.filter((action: SearchBarAction) => {
+        if (['uninstallSelectedComponent', 'updateFeatures'].includes(action.key)) {
+          return this.selectedTag.name === 'advanced'
+        }
+        return true
+      })
+    },
     isComponentSelected() {
       return (name: string) =>
         this.selectedComponents.some((component: ComponentMetadata) => component.name === name)
@@ -204,11 +216,14 @@ export default {
   },
   watch: {
     searchKeyword() {
-      this.searchGeneration += 1
+      this.closePopper()
       this.debouncedSearch()
     },
     searchFilter() {
       this.searchKeyword = ''
+      if (this.$refs.mainContainer) {
+        this.$refs.mainContainer.scrollTop = 0
+      }
       this.closePopper()
       this.updateRenderedComponents()
     },
@@ -231,9 +246,8 @@ export default {
   created() {
     this.debouncedSearch = lodash.debounce(() => this.updateRenderedComponents(), 150)
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch.cancel()
-    this.searchGeneration += 1
   },
   methods: {
     actionTitle(action: SearchBarAction) {
@@ -313,43 +327,28 @@ export default {
       openHooks.after(component.name)
       this.$nextTick(() => this.$refs.detailsPanel?.focus({ preventScroll: true }))
     },
-    async updateRenderedComponents() {
-      this.searchGeneration += 1
-      const generation = this.searchGeneration
+    updateRenderedComponents() {
       const keyword = this.searchKeyword.trim().toLowerCase()
-      const currentComponents = [...components]
-      const textMap: Record<string, string> = keyword
-        ? Object.fromEntries(
-            await Promise.all(
-              currentComponents.map(async component => {
-                let description = ''
-                try {
-                  description = await getDescriptionText(component)
-                } catch (error) {
-                  console.warn('功能说明暂时无法读取', component.name, error)
-                }
-                return [
-                  component.name,
-                  [
-                    component.name,
-                    component.displayName,
-                    component.tags.map(tag => `${tag.name} ${tag.displayName}`).join(' '),
-                    description,
-                  ]
-                    .join(' ')
-                    .toLowerCase(),
-                ]
-              }),
-            ),
-          )
-        : {}
-      if (generation !== this.searchGeneration) {
+      const available = components.filter(item => !item.hidden)
+      if (!keyword) {
+        this.renderedComponents = this.searchFilter(available)
         return
       }
-      const filtered = currentComponents.filter(
-        component => !component.hidden && (!keyword || textMap[component.name]?.includes(keyword)),
+      // Global search uses registered labels. Searching should not import every detail view.
+      this.renderedComponents = available.filter(item =>
+        [
+          item.name,
+          item.displayName,
+          featureHints[item.name],
+          ...Object.values(item.options ?? {})
+            .filter(option => !option.hidden)
+            .map(option => option.displayName),
+          ...item.tags.map(tag => tag.displayName),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(keyword),
       )
-      this.renderedComponents = this.searchFilter(filtered)
     },
   },
 }
@@ -445,11 +444,25 @@ export default {
     min-width: 0;
     min-height: 0;
   }
+  .clear-settings-group {
+    margin: 0 18px 14px;
+    h3 {
+      margin: 14px 0 4px;
+      padding: 0 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--clear-panel-muted);
+    }
+  }
+  .settings-panel-mark > svg {
+    width: 32px;
+    height: 32px;
+  }
   .settings-panel-browser {
     display: flex;
     flex-direction: column;
-    width: 340px;
-    flex: 0 0 340px;
+    min-width: 0;
+    flex: 1;
     min-height: 0;
     border-right: 1px solid var(--clear-panel-border);
   }
@@ -492,9 +505,6 @@ export default {
       color: var(--clear-panel-ink);
       font-weight: 600;
     }
-    .settings-panel-count {
-      font-variant-numeric: tabular-nums;
-    }
     .settings-panel-search-actions {
       display: flex;
       gap: 3px;
@@ -517,7 +527,6 @@ export default {
     display: flex;
     background: var(--clear-panel-bg);
   }
-  .settings-panel-detail-empty,
   .settings-panel-empty {
     display: flex;
     flex-direction: column;
@@ -601,32 +610,16 @@ export default {
       margin-right: 3px;
     }
   }
-  @media (max-width: 1050px) {
-    .settings-panel-content > .sidebar {
-      width: 156px;
-      flex-basis: 156px;
-    }
-    .settings-panel-browser {
-      width: 300px;
-      flex-basis: 300px;
-    }
+  .showing-detail .settings-panel-browser {
+    display: none;
   }
   @media (max-width: 880px) {
-    .settings-panel-browser {
-      width: auto;
-      flex: 1;
-      border-right: 0;
+    .settings-panel-content > .sidebar {
+      width: 148px;
+      flex-basis: 148px;
     }
-    .component-detail-panel {
-      display: none;
-    }
-    .showing-detail {
-      .settings-panel-browser {
-        display: none;
-      }
-      .component-detail-panel {
-        display: flex;
-      }
+    .clear-settings-group {
+      margin-inline: 4px;
     }
   }
   @media (max-width: 520px) {

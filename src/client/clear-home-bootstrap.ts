@@ -151,7 +151,7 @@ export const startClearHomeBootstrap = () => {
     brand.textContent = 'Bilibili Clear'
     const status = document.createElement('p')
     status.setAttribute('role', 'status')
-    status.textContent = '正在打开 UP 极简模式…'
+    status.textContent = '正在打开关注首页…'
     restoreButton = document.createElement('button')
     restoreButton.type = 'button'
     restoreButton.textContent = '返回原版首页'

@@ -24,6 +24,14 @@ let paintObserver: PerformanceObserver | undefined
 let guardFrameState: 'waiting' | 'connected' | 'removed' | undefined
 let capped = false
 let expanded = false
+let dialogOpen = false
+
+export const setDiagnosticsDialogOpen = (open: boolean) => {
+  dialogOpen = open
+  if (host) {
+    host.hidden = open
+  }
+}
 
 const onHome = () =>
   window.top === window.self &&
@@ -164,6 +172,7 @@ const stopObserving = () => {
 }
 const close = () => {
   closed = true
+  expanded = false
   stopObserving()
   window.clearTimeout(rootRetry)
   window.clearTimeout(mountTimer)
@@ -192,6 +201,7 @@ const mount = (attempt = 0) => {
     }
     host = document.createElement('div')
     host.id = 'bilibili-clear-startup-diagnostics'
+    host.hidden = dialogOpen
     host.setAttribute('data-html2canvas-ignore', 'true')
     const shadow = host.attachShadow({ mode: 'closed' })
     const style = document.createElement('style')
@@ -336,6 +346,16 @@ const recordPaint = (entry: PerformanceEntry) => {
   scheduleRender()
 }
 
+export const showHomeDiagnostics = () => {
+  if (!started || host) {
+    return
+  }
+  closed = false
+  window.clearTimeout(rootRetry)
+  window.clearTimeout(mountTimer)
+  mount()
+}
+
 /** The compiled branch controls collection and UI; release builds never start diagnostics. */
 export const startHomeStartupDiagnostics = () => {
   if (webpackGitInfo.branch !== 'beta' || started) {
@@ -400,7 +420,15 @@ export const startHomeStartupDiagnostics = () => {
       recordHomeStartup('被动采集结束', '已到 15 秒采集上限；后续主动启动日志仍保留')
       stopObserving()
     }, 15000)
-    // Leave the first task to the startup guard; render the diagnostic UI afterwards.
+    // No permanent overlay. Keep the button as a fallback for managers without menus.
+    if (typeof GM_registerMenuCommand === 'function') {
+      try {
+        GM_registerMenuCommand('查看首页诊断日志', showHomeDiagnostics)
+        return
+      } catch {
+        // Some managers expose the method without granting permission.
+      }
+    }
     mountTimer = window.setTimeout(() => mount(), 0)
   } catch {
     // This temporary diagnostic module must always fail open.

@@ -3,7 +3,7 @@ import { CoreApis } from '@/core/core-apis'
 import { deleteValue } from '@/core/utils'
 import { addData, registerAndGetData, registerData } from './data'
 import { addHook, getHook } from './hook'
-import { getDistributionPlugins } from './distribution-plugins'
+import manifest from '@/core/distribution-manifest.json'
 
 /** 插件初始化时的传入参数, 可以解构并调用 */
 export interface PluginSetupParameters {
@@ -32,7 +32,7 @@ export type PluginMetadata = PartialRequired<PluginMinimalData, 'displayName'>
 
 /** 可根据插件名称检索对应的内置插件 */
 export const pluginsMap: { [name: string]: PluginMetadata } = {}
-const builtInPluginNames = new Set<string>()
+const builtInPluginNames = new Set<string>(manifest.retiredPlugins)
 const getBuiltInPlugins = lodash.once(() => {
   const context = require.context('@/plugins', true, /index\.ts$/)
   const pluginPaths = context.keys()
@@ -48,13 +48,6 @@ const getBuiltInPlugins = lodash.once(() => {
       return undefined
     })
     .filter(it => it !== undefined) as PluginMetadata[]
-  getDistributionPlugins().forEach(plugin => {
-    if (!pluginsMap[plugin.name]) {
-      pluginsMap[plugin.name] = plugin
-      builtInPluginNames.add(plugin.name)
-      builtIns.push(plugin)
-    }
-  })
   return builtIns
 })
 /** 包含所有插件的数组 */
@@ -208,7 +201,7 @@ export const loadAllPlugins = async (components: ComponentMetadata[]) => {
     }
   }
   for (const [name, setting] of Object.entries(settings.userPlugins)) {
-    if (pluginsMap[name]) {
+    if (builtInPluginNames.has(name) || pluginsMap[name]) {
       continue
     }
     const { code } = setting

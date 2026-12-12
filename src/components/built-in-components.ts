@@ -21,5 +21,6 @@ export const getBuiltInComponents = (): ComponentMetadata[] => [
 ]
 
 export const isBuiltInComponent = (name: string) =>
+  manifest.retiredComponents.includes(name) ||
   manifest.components.some(c => c.name === name) ||
   getBuiltInComponents().some(c => c.name === name)

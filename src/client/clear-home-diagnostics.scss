@@ -17,6 +17,10 @@
   color-scheme: light;
 }
 
+:host([hidden]) {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
 }

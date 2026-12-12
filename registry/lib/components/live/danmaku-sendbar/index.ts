@@ -1,4 +1,3 @@
-import { waitForControlBar } from '@/components/live/live-control-bar'
 import { defineComponentMetadata } from '@/components/define'
 import { getUID } from '@/core/utils'
 import { liveUrls } from '@/core/utils/urls'
@@ -8,6 +7,7 @@ const entry = async () => {
   if (!getUID()) {
     return
   }
+  const { waitForControlBar } = await import('@/components/live/live-control-bar')
   let danmakuSendBarElement: Element
   waitForControlBar({
     callback: async controlBar => {

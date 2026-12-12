@@ -56,9 +56,9 @@
   &:focus-visible { outline-color: #fb7299 !important; }
 }
 .clear-suspected-posts {
-  margin: 18px 0 4px; border: 1px solid #bd8e3c66; border-radius: 10px; overflow: hidden;
+  margin: 10px 0 4px; border: 1px solid #bd8e3c44; border-radius: 10px; overflow: hidden;
   > summary {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px;
     background: #b8873510; cursor: pointer; list-style: none;
     &::-webkit-details-marker { display: none; }
     > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .15s ease; }
@@ -115,7 +115,7 @@
 .clear-post-footer { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--ch-line); }
 .clear-post-truncated {
   border: 0; text-align: left;
-  display: block; flex-basis: 100%; padding: 8px 10px; border-radius: 6px;
+  display: block; padding: 6px 10px; border-radius: 6px;
   background: var(--ch-soft); color: var(--ch-accent) !important; font-size: 13px; font-weight: 550;
   &:hover { text-decoration: underline; }
   .has-lottery & { background: #fb729912; color: #d94474 !important; }

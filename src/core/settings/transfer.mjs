@@ -168,7 +168,10 @@ export const migrateSettings = (input, manifest) => {
     migrated[group] ??= {}
   })
   const isLegacy = (migrated.schemaVersion ?? 0) < 1
-  for (const { name } of manifest.components) {
+  // Migrate old bundled IDs as before, including dormant preferences. Old exports must
+  // never revive retired scripts (especially bulk deletion) or their update URLs.
+  const names = (items, retired = []) => [...items.map(item => item.name), ...retired]
+  for (const name of names(manifest.components, manifest.retiredComponents)) {
     const installed = migrated.userComponents[name]
     if (installed) {
       migrated.components[name] = isLegacy
@@ -178,7 +181,7 @@ export const migrateSettings = (input, manifest) => {
     }
     delete migrated.components.autoUpdate?.options?.urls?.components?.[name]
   }
-  for (const { name } of manifest.plugins) {
+  for (const name of names(manifest.plugins, manifest.retiredPlugins)) {
     if (migrated.userPlugins[name]) {
       migrated.plugins[name] ??= true
       delete migrated.userPlugins[name]

@@ -7,6 +7,7 @@ import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import lodash from 'lodash'
+import { validateSettingsExport } from '../src/core/settings/transfer.mjs'
 
 const require = createRequire(import.meta.url)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -124,6 +125,8 @@ test('message navigation cannot apply an old account response after a new reques
       vue: { defineComponent: (value: unknown) => value },
       '@/core/utils': { getUID: () => uid },
       '@/components/launch-bar/LaunchBar.vue': {},
+      '@/core/user-info': {},
+      './HomeMenu.vue': {},
       './messages': { fetchMessageUnread: () => new Promise(resolve => pending.push(resolve)) },
     },
     {
@@ -234,6 +237,9 @@ test('widget grid counts multiple entry providers without counting their option 
     'src/components/settings-panel/WidgetsPanel.vue',
     {
       './WidgetBoundary.vue': {},
+      './page-tools': {},
+      '@/ui/DefaultWidget.vue': {},
+      '@/core/settings': {},
       '@/components/widget': {},
       '@/core/observer': {},
       '@/core/utils': {},
@@ -484,4 +490,66 @@ test('last-feature update discards a record removed while downloading', async ()
   })
   await state.checker.checkLastFeature()
   assert.equal(state.installs.length, 0)
+})
+
+test('cover loading validates the photo separately from the full video model and can retry', async () => {
+  let data: any = {}
+  let requestUrl = ''
+  const info = load('src/components/video/video-info.ts', {
+    '@/core/ajax': {
+      getJsonWithCredentials: async (url: string) => {
+        requestUrl = url
+        return { code: 0, data }
+      },
+    },
+  })
+  const cover = load('src/components/video/video-cover.ts', { './video-info': info })
+  await assert.rejects(cover.getVideoCoverUrlByAid('123'), /视频封面暂时不可用/)
+  data = { pic: 'https://hdslb.com.example.com/test.jpg' }
+  await assert.rejects(cover.getVideoCoverUrlByAid('123'), /封面地址异常/)
+  data = { pic: '//i0.hdslb.com/cover.jpg' }
+  assert.equal(await cover.getVideoCoverUrlByAid('123'), 'https://i0.hdslb.com/cover.jpg')
+  assert.equal(requestUrl, 'https://api.bilibili.com/x/web-interface/view?aid=123')
+  const item = new info.VideoInfo('BV1234567890', true)
+  item.cid = 456
+  await item.fetchInfo()
+  assert.equal(
+    requestUrl,
+    'https://api.bilibili.com/x/web-interface/view?bvid=BV1234567890&cid=456',
+  )
+  assert.equal(item.pages.length, 0)
+  assert.equal(item.up.faceUrl, '')
+})
+
+test('restoring default switches accepts live options and preserves explicit dimming choices', () => {
+  const switches = load('src/components/switch-options.ts', {
+    '@/core/settings': {},
+    './switch-options-old': {},
+  })
+  const { component } = load(
+    'registry/lib/components/style/simplify/live/index.ts',
+    {
+      '@/components/switch-options': switches,
+      '@/core/utils/urls': { liveUrls: [] },
+    },
+    { componentsTags: { live: '直播', style: '样式' } },
+  )
+  const options = Object.fromEntries(
+    Object.entries(component.options).map(([name, option]: [string, any]) => [
+      name,
+      option.defaultValue,
+    ]),
+  )
+  assert.equal(options.simplifyOptions.dimAt, 'checked')
+  assert.doesNotThrow(() =>
+    validateSettingsExport(
+      { components: { simplifyLiveroom: { enabled: true, options } } },
+      { partial: true },
+    ),
+  )
+  const other = switches.wrapSwitchOptions({ name: 'custom', switches: {}, dimAt: false })({
+    name: 'extension',
+    displayName: '自定义',
+  })
+  assert.equal(other.options.custom.defaultValue.dimAt, false)
 })

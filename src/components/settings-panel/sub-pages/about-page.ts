@@ -59,5 +59,51 @@ export const builtInActions: AboutPageAction[] = [
       }
     },
   },
+  {
+    name: 'restoreBundledSwitches',
+    displayName: '恢复默认开关',
+    icon: 'mdi-restore',
+    run: async () => {
+      const { distributionComponents } = await import('@/components/distribution-components')
+      const { defaultSettings, getComponentSettings } = await import('@/core/settings')
+      const { canPersistSettingsGroup } = await import('@/core/settings/read')
+      const { Toast } = await import('@/core/toast')
+      if (!canPersistSettingsGroup()) {
+        Toast.error('当前设置无法保存，请先检查存储状态。', '恢复默认开关')
+        return
+      }
+      const changes = distributionComponents.filter(
+        component =>
+          component.configurable !== false &&
+          getComponentSettings(component).enabled !==
+            defaultSettings.components[component.name].enabled,
+      )
+      if (!changes.length) {
+        Toast.info('内置开关已是默认状态。', '恢复默认开关', 3000)
+        return
+      }
+      if (
+        !window.confirm(
+          '恢复 ' +
+            changes.length +
+            ' 项内置功能开关并刷新页面？将保留首页模式、详细选项、扩展和观看记录。',
+        )
+      ) {
+        return
+      }
+      const { settings } = await import('@/core/settings')
+      const { stageSettingsImport } = await import('@/core/settings/read')
+      try {
+        const next = lodash.cloneDeep(settings)
+        changes.forEach(({ name }) => {
+          next.components[name].enabled = defaultSettings.components[name].enabled
+        })
+        stageSettingsImport(next)
+        window.location.reload()
+      } catch {
+        Toast.error('未能保存，请检查脚本管理器的存储权限后重试。', '恢复默认开关')
+      }
+    },
+  },
 ]
 export const [aboutPageActions] = registerAndGetData('settingsPanel.about.actions', builtInActions)

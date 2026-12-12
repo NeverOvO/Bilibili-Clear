@@ -2,24 +2,40 @@
   <div class="single-video-info download-video-config-section">
     <img v-if="imageUrl" class="shadow" :src="imageUrl" />
     <img v-if="imageUrl" :src="imageUrl" />
+    <button v-else-if="failed" type="button" @click="loadCover">重新加载封面</button>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { ref, onBeforeUnmount, onMounted } from 'vue'
 import { getVideoCoverUrlByAid } from '@/components/video/video-cover'
 import { videoChange } from '@/core/observer'
 
-export default Vue.extend({
-  data() {
-    return {
-      imageUrl: '',
+const imageUrl = ref('')
+const failed = ref(false)
+const controller = new AbortController()
+let generation = 0
+const loadCover = async () => {
+  const current = ++generation
+  const { aid } = unsafeWindow
+  imageUrl.value = ''
+  failed.value = false
+  try {
+    const url = await getVideoCoverUrlByAid(aid)
+    if (current === generation && aid === unsafeWindow.aid) {
+      imageUrl.value = url
     }
-  },
-  created() {
-    videoChange(async () => {
-      const { aid } = unsafeWindow
-      this.imageUrl = await getVideoCoverUrlByAid(aid)
-    })
-  },
+  } catch {
+    if (current === generation && aid === unsafeWindow.aid) {
+      failed.value = true
+    }
+  }
+}
+onMounted(() => {
+  videoChange(loadCover, { signal: controller.signal })
+})
+onBeforeUnmount(() => {
+  generation++
+  controller.abort()
 })
 </script>
 <style lang="scss">

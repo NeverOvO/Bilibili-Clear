@@ -12,7 +12,7 @@
     aria-hidden="true"
     focusable="false"
   >
-    <g v-if="['widgets', 'settings', 'portrait', 'switch'].includes(name)">
+    <g v-if="['widgets', 'settings', 'switch'].includes(name)">
       <path d="m8.5 7-3-3.5M15.5 7l3-3.5M6.5 20v1.5m11-1.5v1.5" />
       <rect x="3" y="7" width="18" height="13" rx="3.7" fill="currentColor" fill-opacity=".07" />
       <g v-if="name === 'widgets'" fill="currentColor" stroke="none">
@@ -25,10 +25,6 @@
         <path d="M7.3 11h9.4m-9.4 5h9.4" />
         <circle cx="10" cy="11" r="1.7" fill="currentColor" stroke="none" />
         <circle cx="14" cy="16" r="1.7" fill="currentColor" stroke="none" />
-      </g>
-      <g v-else-if="name === 'portrait'" stroke-width="1.45">
-        <path d="M7 10.5v6m10-6v6" />
-        <path d="m10.2 10.8 4.2 2.7-4.2 2.7Z" fill="currentColor" stroke-width=".7" />
       </g>
       <path
         v-else-if="name === 'switch'"

@@ -186,46 +186,23 @@
             </div>
             <div class="clear-post-footer">
               <button
-                v-if="!item.article && (clippedBodies[item.id] || expanded[item.id])"
+                v-if="
+                  !item.article &&
+                  (clippedBodies[item.id] || expanded[item.id] || needsDetail(item))
+                "
                 type="button"
                 class="clear-post-truncated"
                 :aria-expanded="Boolean(expanded[item.id])"
-                @click="toggleBody(item.id, $event)"
+                :disabled="
+                  needsDetail(item) && (detailsBusy || detailStates[item.id] === 'loading')
+                "
+                @click="readBody(item, $event)"
               >
-                {{ expanded[item.id] ? '收起正文' : '展开完整正文' }}
+                {{ bodyAction(item) }}
               </button>
-              <span
-                v-if="!item.article && detailStates[item.id] === 'loading'"
-                class="clear-post-detail-state"
-                role="status"
-                >正在读取正文…</span
-              >
-              <button
-                v-else-if="!item.article && detailStates[item.id] !== 'loaded'"
-                type="button"
-                class="clear-post-detail-button"
-                :disabled="detailsBusy"
-                @click="$emit('load-detail', item)"
-              >
-                {{
-                  detailStates[item.id] === 'failed' || detailStates[item.id] === 'unavailable'
-                    ? '重试读取正文'
-                    : '加载更多正文'
-                }}
-              </button>
-              <a
-                class="clear-post-link"
-                :href="item.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{
-                  item.article
-                    ? '阅读全文与评论'
-                    : clippedBodies[item.id]
-                      ? '查看完整帖子与评论'
-                      : '查看原帖与评论'
-                }}</a
-              >
+              <a class="clear-post-link" :href="item.url" target="_blank" rel="noopener noreferrer">
+                {{ item.article ? '阅读全文与评论' : '原帖与评论' }}
+              </a>
             </div>
           </article>
         </FeedBlock>
@@ -534,6 +511,28 @@ export default {
     imageRatio(item: FollowingItem, url: string): string {
       const size = this.imageSize(item, url)
       return `${size.width} / ${size.height}`
+    },
+    needsDetail(item: FollowingItem) {
+      return item.postContentStatus !== 'resolved' && this.detailStates[item.id] !== 'loaded'
+    },
+    bodyAction(item: FollowingItem) {
+      const state = this.detailStates[item.id]
+      if (this.needsDetail(item)) {
+        if (state === 'loading') {
+          return '加载中…'
+        }
+        return state === 'failed' || state === 'unavailable' ? '重新加载' : '展开全文'
+      }
+      return this.expanded[item.id] ? '收起全文' : '展开全文'
+    },
+    readBody(item: FollowingItem, event: MouseEvent) {
+      if (this.needsDetail(item)) {
+        this.$emit('load-detail', item)
+        if (this.expanded[item.id]) {
+          return
+        }
+      }
+      this.toggleBody(item.id, event)
     },
     toggleBody(id: string, event: MouseEvent) {
       const button = event.currentTarget as HTMLButtonElement

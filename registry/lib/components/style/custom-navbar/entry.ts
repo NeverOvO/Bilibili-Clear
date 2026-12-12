@@ -1,3 +1,4 @@
+import { mutationObserve } from '@/core/observer'
 import { ComponentEntry } from '@/components/types'
 import { isIframe, isNotHtml, matchUrlPattern, mountVueComponent } from '@/core/utils'
 import { setupNotifyStyle } from './notify-style'
@@ -57,7 +58,7 @@ const rememberPageState = () => {
   }
 }
 
-export const unload = () => {
+const deactivate = () => {
   pauseNavbarListeners()
   stopTransparentFill()
   document.documentElement.classList.remove(activeClass)
@@ -106,7 +107,7 @@ const initializeListeners = () => {
   setupLinkPopupContentAlignStyle()
 }
 
-export const reload = async () => {
+const activate = async () => {
   if (isIframe() || isNotHtml() || isNavbarActive()) {
     return
   }
@@ -120,7 +121,7 @@ export const reload = async () => {
       const CustomNavbar = await import('./CustomNavbar.vue')
       if (!isNavbarSessionActive(session)) {
         if (session === getNavbarSession()) {
-          unload()
+          deactivate()
         }
         return
       }
@@ -139,10 +140,54 @@ export const reload = async () => {
     })
   } catch (error) {
     if (session === getNavbarSession()) {
-      unload()
+      deactivate()
     }
     throw error
   }
+}
+
+let homeObserver: MutationObserver | undefined
+export const unload = () => {
+  homeObserver?.disconnect()
+  homeObserver = undefined
+  deactivate()
+}
+
+export const reload = async () => {
+  if (location.hostname !== 'www.bilibili.com' || !/^\/(?:index\.html)?$/.test(location.pathname)) {
+    await activate()
+    return
+  }
+  if (homeObserver) {
+    return
+  }
+  // The replacement homepage owns search, notifications and history. Defer the
+  // original navbar (including its requests) until it can actually be seen.
+  const root = document.documentElement
+  let following: boolean | undefined
+  let initial: Promise<void> | undefined
+  ;[homeObserver] = mutationObserve(
+    [root],
+    { attributes: true, attributeFilter: ['class'] },
+    () => {
+      const hidden = root.classList.contains('clear-following-active')
+      if (following === hidden) {
+        return
+      }
+      const first = following === undefined
+      following = hidden
+      if (hidden) {
+        if (isNavbarActive()) {
+          deactivate()
+        }
+      } else if (first) {
+        initial = activate()
+      } else {
+        activate().catch(error => console.error('[Bilibili Clear] 顶栏恢复失败', error))
+      }
+    },
+  )
+  await initial
 }
 
 export const entry: ComponentEntry = () => reload()

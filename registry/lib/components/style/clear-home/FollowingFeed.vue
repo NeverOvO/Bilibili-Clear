@@ -1,34 +1,5 @@
 <template>
-  <main class="clear-following-content">
-    <div class="clear-following-heading">
-      <h1>UP极简模式</h1>
-      <div class="clear-feed-actions">
-        <a
-          class="clear-watchlater-entry"
-          href="https://www.bilibili.com/watchlater/list#/list"
-          target="_blank"
-          rel="noopener noreferrer"
-          :title="watchlaterError || '进入 B 站原版稍后再看'"
-          >稍后再看 <span>{{ watchlaterCount === null ? '—' : watchlaterCount }}</span></a
-        >
-        <a
-          class="clear-history-entry"
-          href="https://www.bilibili.com/account/history"
-          target="_blank"
-          rel="noopener noreferrer"
-          >观看历史</a
-        >
-        <button type="button" :disabled="loading || batchBusy" @click="reload">刷新动态</button>
-        <button
-          type="button"
-          :disabled="historyLoading"
-          title="向前补充最近 7 天历史，每次最多读取 900 条"
-          @click="syncHistory(true)"
-        >
-          {{ historyLoading ? '同步中…' : '同步观看记录' }}
-        </button>
-      </div>
-    </div>
+  <main class="clear-following-content" aria-label="关注更新">
     <p v-if="!accountId" class="clear-feed-notice">
       登录 B 站后显示关注内容。<a
         href="https://passport.bilibili.com/login"
@@ -50,7 +21,7 @@
         重试读取稍后再看
       </button>
     </p>
-    <p v-if="historySummary" class="clear-history-summary" role="status">{{ historySummary }}</p>
+    <p v-if="historySummary" class="clear-sync-status" role="status">{{ historySummary }}</p>
     <div class="clear-feed-tabbar">
       <div class="clear-feed-tabs" role="tablist" aria-label="关注内容" @keydown="onTabKeydown">
         <button
@@ -78,31 +49,57 @@
           帖子 <span>{{ posts.length }}</span>
         </button>
       </div>
-      <button
-        v-show="section === 'video'"
-        class="clear-tab-action"
-        :data-html2canvas-ignore="section === 'video' ? null : ''"
-        type="button"
-        :disabled="batchBusy"
-        @click="toggleSelectionMode"
-      >
-        {{ selectionMode ? '取消选择' : '添加到稍后再看' }}
-      </button>
-      <button
-        v-show="section === 'post'"
-        class="clear-tab-action clear-lottery-filter"
-        :data-html2canvas-ignore="section === 'post' ? null : ''"
-        type="button"
-        :aria-pressed="lotteryOnly"
-        aria-controls="clear-post-panel"
-        @click="toggleLotteryFilter"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 5h16l-6 7v7l-4 2v-9Z" />
-        </svg>
-        <span>只看抽奖</span>
-        <span class="clear-filter-count">{{ lotteryPosts.length }}</span>
-      </button>
+      <div class="clear-feed-actions">
+        <select
+          v-if="section === 'video'"
+          class="clear-feed-filter"
+          aria-label="按观看状态筛选"
+          :value="videoFilter"
+          :disabled="batchBusy || selectionMode"
+          @change="filterVideos"
+        >
+          <option value="all">全部视频</option>
+          <option value="unfinished">未看完</option>
+          <option value="completed">已看完</option>
+        </select>
+        <select
+          v-else
+          class="clear-feed-filter"
+          aria-label="筛选帖子"
+          :value="lotteryOnly ? 'lottery' : 'all'"
+          @change="toggleLotteryFilter"
+        >
+          <option value="all">全部帖子</option>
+          <option value="lottery">只看抽奖（{{ lotteryPosts.length }}）</option>
+        </select>
+        <a
+          class="clear-watchlater-entry"
+          href="https://www.bilibili.com/watchlater/list#/list"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="watchlaterError || '打开稍后再看列表'"
+          >稍后再看 <span>{{ watchlaterCount === null ? '—' : watchlaterCount }}</span></a
+        >
+        <button
+          v-if="section === 'video' && accountId"
+          type="button"
+          :disabled="batchBusy"
+          @click="toggleSelectionMode"
+        >
+          {{ selectionMode ? '取消选择' : '批量添加' }}
+        </button>
+        <button type="button" :disabled="loading || batchBusy" @click="reload">
+          {{ loading ? '加载中…' : '刷新' }}
+        </button>
+        <HomeMenu label="更多操作">
+          <template #trigger><span class="clear-more-icon">•••</span></template>
+          <button type="button" :disabled="historyLoading || !accountId" @click="syncHistory(true)">
+            {{ historyLoading ? '同步中…' : '同步观看记录' }}
+          </button>
+          <button v-if="isBeta" type="button" @click="showHomeDiagnostics">查看诊断日志</button>
+          <small>{{ lastSync || '向前补充最近 7 天，最多 900 条' }}</small>
+        </HomeMenu>
+      </div>
     </div>
     <div
       class="clear-following-panels"
@@ -157,6 +154,7 @@
               >
             </h3>
             <button
+              v-if="videoFilter !== 'completed' && !selectionMode"
               type="button"
               :disabled="batchBusy || singleBusy || !group.unfinishedCount"
               title="仅添加当前已加载的当天未看完视频，自动跳过列表中已有视频"
@@ -191,8 +189,21 @@
             />
           </FeedBlock>
         </section>
-        <p v-if="!videos.length" class="clear-feed-empty">
-          {{ loading ? '正在读取关注视频…' : '已加载的内容暂无关注视频，可继续加载更早的动态。' }}
+        <p v-if="!visibleVideos.length && accountId" class="clear-feed-empty">
+          {{
+            loading
+              ? '正在读取关注视频…'
+              : videoFilter === 'all'
+                ? '当前没有关注视频。'
+                : '已加载的视频中没有符合筛选条件的内容。'
+          }}
+          <button
+            v-if="videoFilter !== 'all' && !selectionMode"
+            type="button"
+            @click="videoFilter = 'all'"
+          >
+            显示全部
+          </button>
         </p>
       </section>
       <section
@@ -206,21 +217,13 @@
         tabindex="0"
       >
         <p
-          v-if="detailsPaused || postDetailPending || postDetailIssueCount"
+          v-if="detailsPaused || (!postDetailPending && postDetailIssueCount)"
           class="clear-feed-notice"
           role="status"
         >
           <span v-if="detailsPaused">{{ detailPauseMessage }} 已暂停后续读取，已有内容保留。</span>
-          <span v-else-if="postDetailPending"
-            >正在读取正文与抽奖信息，还剩 {{ postDetailPending }} 条。</span
-          >
           <span v-else>{{ postDetailIssueCount }} 条动态的信息尚未完整读取。</span>
-          <button
-            v-if="detailsPaused || (!postDetailPending && postDetailIssueCount)"
-            type="button"
-            :disabled="Boolean(detailsRequest)"
-            @click="retryPostBodies"
-          >
+          <button type="button" :disabled="Boolean(detailsRequest)" @click="retryPostBodies">
             {{ detailsPaused ? '继续读取' : '重试未读信息' }}
           </button>
         </p>
@@ -259,7 +262,7 @@
               :folded-meta="foldedPostMeta"
               layout-key="folded"
               :detail-states="postDetailStates"
-              :details-busy="Boolean(detailsRequest)"
+              :details-busy="detailsPaused && Boolean(detailsRequest)"
               :active="viewActive && section === 'post' && suspectedOpen"
               @card-change="trackCard"
               @load-detail="loadPostBodies"
@@ -275,7 +278,7 @@
           :group="group"
           :layout-key="lotteryOnly ? 'lottery' : 'posts'"
           :detail-states="postDetailStates"
-          :details-busy="Boolean(detailsRequest)"
+          :details-busy="detailsPaused && Boolean(detailsRequest)"
           :active="viewActive && section === 'post'"
           @card-change="trackCard"
           @load-detail="loadPostBodies"
@@ -309,8 +312,7 @@
               : '加载更早的关注内容'
         }}
       </button>
-      <p v-else-if="accountId && !loading">已到当前接口返回的末尾。</p>
-      <p>已加载 {{ pagesLoaded }} 页，下滑接近底部时继续加载。切换标签保留已加载内容。</p>
+      <p v-else-if="accountId && !loading">已到底。</p>
     </footer>
     <LotteryDialog v-if="lotteryItem && active" :item="lotteryItem" @close="lotteryItem = null" />
   </main>
@@ -341,6 +343,9 @@ import {
   type WatchlaterChanges,
 } from './watchlater'
 import { groupSuspectedPosts } from './post-filter'
+import { showHomeDiagnostics } from '@/client/clear-home-diagnostics'
+import { feedTools } from '@/components/settings-panel/page-tools'
+import HomeMenu from './HomeMenu.vue'
 import FeedBlock from './FeedBlock.vue'
 import VideoTile from './VideoTile.vue'
 import PostDay from './PostDay.vue'
@@ -390,10 +395,11 @@ const uniqueVideos = (items: FollowingItem[]) => {
 
 export default {
   compatConfig: { MODE: 3 },
-  components: { FeedBlock, VideoTile, PostDay, LotteryDialog },
+  components: { HomeMenu, FeedBlock, VideoTile, PostDay, LotteryDialog },
   props: { active: { type: Boolean, default: true } },
   data() {
     return {
+      isBeta: webpackGitInfo.branch === 'beta',
       accountId: getUID() || '',
       items: [] as readonly FollowingItem[],
       pageVisible: true,
@@ -406,6 +412,9 @@ export default {
       historyLoading: false,
       historyError: '',
       historySummary: '',
+      lastSync: '',
+      syncTimer: undefined as number | undefined,
+      videoFilter: 'all',
       revision: 0,
       section: 'video',
       postPanelMounted: false,
@@ -499,8 +508,18 @@ export default {
       finish(this.videos.length)
       return progress
     },
+    visibleVideos(): FollowingItem[] {
+      if (this.videoFilter === 'all') {
+        return this.videos
+      }
+      const completed = this.videoFilter === 'completed'
+      // Unknown progress and a single finished part do not prove whole-video completion.
+      return this.videos.filter(
+        (item: FollowingItem) => Boolean(this.progressFor(item)?.completed) === completed,
+      )
+    },
     videoDays() {
-      return groupDays(this.videos).map(group => ({
+      return groupDays(this.visibleVideos).map(group => ({
         ...group,
         // 60 is divisible by every responsive grid width (one through five columns).
         blocks: lodash.chunk(group.items, 60),
@@ -538,7 +557,9 @@ export default {
       return new Set(this.addingBvids)
     },
     selectedVideos(): FollowingItem[] {
-      return this.videos.filter((item: FollowingItem) => this.selectedIds.has(item.video.bvid))
+      return this.visibleVideos.filter((item: FollowingItem) =>
+        this.selectedIds.has(item.video.bvid),
+      )
     },
     singleBusy(): boolean {
       return Object.keys(this.singleRequests).length > 0
@@ -596,7 +617,6 @@ export default {
       nearbyCards: new Map<string, HTMLElement>(),
       pendingDetails: new Map<string, FollowingItem>(),
       detailTimer: null as number | null,
-      prefetchedIds: new Set<string>(),
     }
   },
   created() {
@@ -613,6 +633,7 @@ export default {
     this.ensureStarted()
   },
   mounted() {
+    feedTools.value = this
     this.scrollRoot = (this.$el as HTMLElement).closest('.clear-home-shell') as HTMLElement
     this.scrollRoot?.addEventListener('scroll', this.onScroll, { passive: true })
     this.scrollRoot?.addEventListener('wheel', this.onUserScroll, { passive: true })
@@ -625,6 +646,10 @@ export default {
   },
   beforeUnmount() {
     this.disposed = true
+    if (feedTools.value === this) {
+      feedTools.value = undefined
+    }
+    window.clearTimeout(this.syncTimer)
     selectFeedAccount('')
     window.cancelAnimationFrame(this.postAnchorFrame)
     this.cancelPostBodies()
@@ -651,11 +676,21 @@ export default {
     document.removeEventListener('visibilitychange', this.syncVisibility)
   },
   methods: {
+    showHomeDiagnostics,
     suspendFeed() {
       this.pageVisible = false
     },
     syncVisibility() {
       this.pageVisible = !document.hidden
+    },
+    filterVideos(event: Event) {
+      if (this.batchBusy || this.selectionMode) {
+        return
+      }
+      this.videoFilter = (event.target as HTMLSelectElement).value
+      this.autoLoadArmed = false
+      this.nearBottom = false
+      this.$nextTick(this.installObservers)
     },
     toggleLotteryFilter() {
       this.lotteryOnly = !this.lotteryOnly
@@ -955,32 +990,13 @@ export default {
       finish(runtime.pendingDetails.size)
       runtime.pendingDetails.clear()
     },
-    prefetchPostBodies() {
-      if (!this.viewActive || this.section !== 'video' || this.disposed || this.detailsPaused) {
-        return
-      }
-      // Warm only a small first screen while the user is viewing videos, never the whole feed.
-      const candidates: FollowingItem[] = []
-      for (const item of this.posts as FollowingItem[]) {
-        if (this.postRuntime.prefetchedIds.size >= 6) {
-          break
-        }
-        if (!this.postRuntime.prefetchedIds.has(item.id)) {
-          this.postRuntime.prefetchedIds.add(item.id)
-          candidates.push(item)
-        }
-      }
-      this.enqueuePostBodies(candidates)
-      this.drainPostQueue()
-    },
     trimPostReads() {
       const runtime = this.postRuntime
       if (this.section === 'post' && this.lotteryOnly) {
         return
       }
       const keep = (id: string) =>
-        runtime.explicit.has(id) ||
-        (this.section === 'video' ? runtime.prefetchedIds.has(id) : runtime.nearbyCards.has(id))
+        runtime.explicit.has(id) || (this.section === 'post' && runtime.nearbyCards.has(id))
       if (this.postDetailQueue.some((id: string) => !keep(id))) {
         this.postDetailQueue = this.postDetailQueue.filter((id: string) => {
           if (keep(id)) {
@@ -1108,10 +1124,7 @@ export default {
           const queueIndex =
             this.section === 'post'
               ? 0
-              : this.postDetailQueue.findIndex(
-                  (id: string) =>
-                    this.postRuntime.prefetchedIds.has(id) || this.postRuntime.explicit.has(id),
-                )
+              : this.postDetailQueue.findIndex((id: string) => this.postRuntime.explicit.has(id))
           if (queueIndex < 0) {
             return
           }
@@ -1222,6 +1235,20 @@ export default {
         item => !this.progressFor(item)?.completed && !this.watchlaterAids.has(item.video.aid),
       )
     },
+    startSelection() {
+      if (!this.viewActive || !this.accountId || this.batchBusy) {
+        return
+      }
+      this.switchSection('video')
+      if (!this.selectionMode) {
+        this.toggleSelectionMode()
+      }
+      this.$nextTick(() => {
+        if (this.scrollRoot) {
+          this.scrollRoot.scrollTop = 0
+        }
+      })
+    },
     toggleSelectionMode() {
       this.selectionMode = !this.selectionMode
       this.selectedBvids = []
@@ -1235,7 +1262,7 @@ export default {
         : [...this.selectedBvids, item.video.bvid]
     },
     selectUnfinished() {
-      this.selectedBvids = this.unfinishedVideos(this.videos).map(item => item.video.bvid)
+      this.selectedBvids = this.unfinishedVideos(this.visibleVideos).map(item => item.video.bvid)
     },
     watchlaterErrorFor(item: FollowingItem): string {
       const error = this.singleErrors[item.video.bvid]
@@ -1472,7 +1499,9 @@ export default {
       this.historyRequest = null
       this.historyLoading = false
       this.historyError = ''
+      window.clearTimeout(this.syncTimer)
       this.historySummary = ''
+      this.lastSync = ''
       this.watchlaterRequest?.abort()
       this.watchlaterRequest = null
       this.watchlaterLoading = false
@@ -1481,7 +1510,6 @@ export default {
       this.batchBusy = false
       this.addingBvids = []
       this.postDetailStates = {}
-      this.postRuntime.prefetchedIds.clear()
       selectFeedAccount(getUID() || '')
       this.postRuntime.remainingPages = 0
       this.postRuntime.resumeHistory = false
@@ -1549,9 +1577,6 @@ export default {
           this.offset = result.offset
           this.pagesLoaded++
           this.postRuntime.remainingPages--
-          if (this.pagesLoaded <= 4) {
-            this.prefetchPostBodies()
-          }
           if (trace) {
             const updatedAt = performance.now()
             const pageNumber = this.pagesLoaded
@@ -1626,7 +1651,12 @@ export default {
         } else if (result.limited) {
           end = '。本次达到读取上限，可再次同步继续补充。'
         }
-        this.historySummary = `本次同步 ${result.importedRecords} 个视频${covered}${end}`
+        window.clearTimeout(this.syncTimer)
+        this.lastSync = `本次同步 ${result.importedRecords} 个视频${covered}${end}`
+        this.historySummary = this.lastSync
+        this.syncTimer = window.setTimeout(() => {
+          this.historySummary = ''
+        }, 3500)
       } catch (error) {
         if (this.historyRequest === controller && !controller.signal.aborted) {
           this.historyError =

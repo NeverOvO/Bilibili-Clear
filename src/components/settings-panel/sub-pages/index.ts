@@ -9,25 +9,25 @@ export interface SubPage {
 export const subPages: SubPage[] = [
   {
     name: 'userComponentsManage',
-    displayName: '组件',
+    displayName: '外部组件',
     component: () => import('./UserComponentsPage.vue').then(m => m.default),
     icon: 'mdi-cube-scan',
   },
   {
     name: 'userPluginsManage',
-    displayName: '插件',
+    displayName: '外部插件',
     component: () => import('./UserPluginsPage.vue').then(m => m.default),
     icon: 'mdi-puzzle-outline',
   },
   {
     name: 'customStylesManage',
-    displayName: '样式',
+    displayName: '自定义样式',
     component: () => import('./UserStylesPage.vue').then(m => m.default),
     icon: 'mdi-tune',
   },
   {
     name: 'about',
-    displayName: '关于',
+    displayName: '关于与反馈',
     component: () => import('./AboutPage.vue').then(m => m.default),
     icon: 'mdi-information-outline',
   },

@@ -24,28 +24,39 @@
       </span>
       <span>消息</span>
     </a>
-    <a
-      class="clear-home-navigation-link clear-home-space"
-      :href="personalSpaceUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-      :title="personalSpaceLabel"
-      :aria-label="personalSpaceLabel"
-    >
-      <span class="clear-home-navigation-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+    <HomeMenu label="个人空间与历史">
+      <template #trigger>
+        <img v-if="avatar" class="clear-avatar" :src="avatar" alt="" @error="avatar = ''" />
+        <svg v-else class="clear-avatar" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="12" r="5" fill="currentColor" />
+          <path d="M6 28a10 10 0 0 1 20 0" fill="currentColor" />
         </svg>
-      </span>
-      <span>个人空间</span>
-    </a>
+      </template>
+      <a
+        :href="personalSpaceUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        :title="personalSpaceLabel"
+      >
+        {{ accountId ? '个人空间' : '登录 B 站' }}
+      </a>
+      <a
+        v-if="accountId"
+        href="https://www.bilibili.com/account/history"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        观看历史
+      </a>
+    </HomeMenu>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { getUID } from '@/core/utils'
+import { getUserInfo } from '@/core/user-info'
+import HomeMenu from './HomeMenu.vue'
 import LaunchBar from '@/components/launch-bar/LaunchBar.vue'
 import { fetchMessageUnread } from './messages'
 
@@ -54,11 +65,12 @@ const minimumInterval = 10_000
 
 export default defineComponent({
   compatConfig: { MODE: 3 },
-  components: { LaunchBar },
+  components: { LaunchBar, HomeMenu },
   props: { active: { type: Boolean, default: true } },
   data() {
     return {
       accountId: getUID() || '',
+      avatar: '',
       count: null as number | null,
       notificationsEnabled: true,
       loading: false,
@@ -95,6 +107,31 @@ export default defineComponent({
     },
   },
   watch: {
+    accountId: {
+      immediate: true,
+      async handler(uid: string) {
+        this.avatar = ''
+        if (!uid) {
+          return
+        }
+        try {
+          const info = await getUserInfo()
+          if (this.disposed || uid !== this.accountId || String(info?.mid) !== uid || !info?.face) {
+            return
+          }
+          const avatar = new URL(info.face, location.origin)
+          if (/(^|\.)hdslb\.com$/i.test(avatar.hostname) && /^https?:$/.test(avatar.protocol)) {
+            avatar.protocol = 'https:'
+            this.avatar = avatar.href
+          }
+        } catch {
+          // The account menu remains accessible with the local silhouette.
+          if (uid === this.accountId) {
+            this.avatar = ''
+          }
+        }
+      },
+    },
     active() {
       this.syncActivity()
     },

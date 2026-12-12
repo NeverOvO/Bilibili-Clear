@@ -1,10 +1,9 @@
 import { defineComponentMetadata } from '@/components/define'
 import { PackageEntry } from '@/core/download'
 import { hasVideo } from '@/core/spin-query'
-import { Toast } from '@/core/toast'
 import { videoAndBangumiUrls } from '@/core/utils/urls'
 import { DownloadVideoAssets } from '../../download/types'
-import { getSubtitleBlob, SubtitleDownloadType } from './utils'
+import type { SubtitleDownloadType } from './utils'
 
 export const component = defineComponentMetadata({
   name: 'downloadSubtitle',
@@ -34,6 +33,8 @@ export const component = defineComponentMetadata({
             if (!enabled) {
               return []
             }
+            const { Toast } = await import('@/core/toast')
+            const { getSubtitleBlob } = await import('./utils')
             const toast = Toast.info('获取字幕中...', '下载字幕')
             let downloadedItemCount = 0
             const results = await Promise.allSettled(

@@ -5,7 +5,7 @@ import {
 } from '@/components/define'
 import { hasVideo } from '@/core/spin-query'
 import { playerUrls } from '@/core/utils/urls'
-import { DashCodec, DefaultDashExtensions } from './apis/dash'
+import { DashCodec, DefaultDashExtensions } from './apis/formats'
 
 const options = defineOptionsMetadata({
   basicConfig: {
@@ -38,8 +38,8 @@ export const component = defineComponentMetadata({
   entry: none,
   reload: none,
   unload: none,
+  urlInclude: playerUrls,
   widget: {
-    urlInclude: [...playerUrls],
     component: () => import('./Widget.vue').then(m => m.default),
     condition: () => hasVideo(),
   },

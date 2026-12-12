@@ -11,14 +11,16 @@
         :aria-expanded="settingsOpened"
         :class="{ open: settingsOpened }"
         @click="toggleLauncher"
-        @mouseenter="loadPanel('settingsPanelPopup')"
-        @focus="loadPanel('settingsPanelPopup')"
       >
         <ClearActionIcon name="settings" :size="26" />
         <span aria-hidden="true">设置</span>
       </button>
     </div>
-    <div class="clear-launcher clear-widgets-launcher clear-edge-dock" aria-label="页面功能">
+    <div
+      v-if="toolsVisible"
+      class="clear-launcher clear-widgets-launcher clear-edge-dock"
+      aria-label="页面功能"
+    >
       <button
         ref="widgetsLauncherButton"
         type="button"
@@ -29,8 +31,6 @@
         :aria-expanded="widgetsOpened"
         :class="{ open: widgetsOpened }"
         @click="toggleWidgets"
-        @mouseenter="loadPanel('widgetsPanelPopup')"
-        @focus="loadPanel('widgetsPanelPopup')"
       >
         <ClearActionIcon name="widgets" :size="26" />
         <span aria-hidden="true">页面功能</span>
@@ -56,7 +56,13 @@
       :auto-close="false"
       @popup-change="widgetsOpened = $event"
     >
-      <WidgetsPanel :active="widgetsOpened" @close="closePanel" @settings="openPanel('settings')" />
+      <WidgetsPanel
+        :active="widgetsOpened"
+        :all-widgets="pageWidgets"
+        :registration-failed="registrationFailed"
+        @close="closePanel"
+        @settings="openPanel('settings')"
+      />
     </VPopup>
     <VPopup
       v-show="settingsOpened"
@@ -81,6 +87,16 @@
 import { defineAsyncComponent } from 'vue'
 import { VPopup } from '@/ui'
 import ClearActionIcon from '@/ui/clear/ClearActionIcon.vue'
+import { registerAndGetData } from '@/plugins/data'
+import { setDiagnosticsDialogOpen } from '@/client/clear-home-diagnostics'
+import { urlChange } from '@/core/observer'
+import {
+  getComponentSettings,
+  addComponentListener,
+  removeComponentListener,
+} from '@/core/settings'
+import { feedTools, registeredWidgets, matchesPage } from './page-tools'
+import { WidgetsPlugin } from '.'
 import { getPopupOwner } from '@/ui/popup-owner'
 
 type PanelName = 'settings' | 'widgets'
@@ -99,10 +115,31 @@ export default {
     return {
       settingsOpened: false,
       widgetsOpened: false,
+      registrationFailed: false,
+      controller: new AbortController(),
+      pageUrl: document.URL,
+      showAdOptions: Boolean(getComponentSettings('removePromotions').options.showWidget),
       returnFocus: null as HTMLElement | null,
     }
   },
   computed: {
+    pageWidgets() {
+      void this.pageUrl
+      return registeredWidgets.filter(widget => {
+        if (widget.name === 'removePromotions.widget' && !this.showAdOptions) {
+          return false
+        }
+        return matchesPage(widget, Boolean(feedTools.value?.active))
+      })
+    },
+    toolsVisible() {
+      return (
+        this.widgetsOpened ||
+        this.registrationFailed ||
+        feedTools.value?.active ||
+        this.pageWidgets.length > 0
+      )
+    },
     activePanel(): PanelName | null {
       if (this.settingsOpened) {
         return 'settings'
@@ -123,6 +160,7 @@ export default {
     },
     activePanel(next: PanelName | null, previous: PanelName | null) {
       document.body.classList.toggle('bilibili-clear-dialog-open', Boolean(next))
+      setDiagnosticsDialogOpen(Boolean(next))
       if (next) {
         if (!previous) {
           this.returnFocus = document.activeElement as HTMLElement
@@ -145,20 +183,39 @@ export default {
     },
   },
   mounted() {
+    try {
+      registerAndGetData(WidgetsPlugin, registeredWidgets)
+    } catch (error) {
+      this.registrationFailed = true
+      console.error('[Bilibili Clear] 部分功能入口注册失败', error)
+    }
+    urlChange(
+      url => {
+        this.pageUrl = url
+      },
+      { signal: this.controller.signal },
+    )
+    addComponentListener('removePromotions.showWidget', this.updateAdOptions)
     GM_registerMenuCommand('功能', () => this.openPanel('widgets'))
     GM_registerMenuCommand('设置', () => this.openPanel('settings'))
     document.addEventListener('keydown', this.handleKeydown)
     document.addEventListener('focusin', this.handleFocus)
   },
   beforeUnmount() {
+    this.controller.abort()
+    removeComponentListener('removePromotions.showWidget', this.updateAdOptions)
     document.removeEventListener('keydown', this.handleKeydown)
     document.removeEventListener('focusin', this.handleFocus)
     document.body.classList.remove('bilibili-clear-dialog-open')
+    setDiagnosticsDialogOpen(false)
     if (this.activePanel && this.returnFocus?.isConnected) {
       this.returnFocus.focus({ preventScroll: true })
     }
   },
   methods: {
+    updateAdOptions(enabled: boolean) {
+      this.showAdOptions = enabled
+    },
     openPanel(name: PanelName) {
       this.settingsOpened = name === 'settings'
       this.widgetsOpened = name === 'widgets'
@@ -314,9 +371,6 @@ body.bilibili-clear-dialog-open {
     bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     z-index: 1002;
     @include on-fullscreen {
-      display: none;
-    }
-    html.clear-shorts-active & {
       display: none;
     }
     :fullscreen & {

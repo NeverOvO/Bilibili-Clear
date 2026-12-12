@@ -332,11 +332,15 @@ const feedEnvironment = () => {
       './watchlater': {},
       './post-filter': load('post-filter.ts', {}),
       './FeedBlock.vue': {},
+      './HomeMenu.vue': {},
+      '@/components/settings-panel/page-tools': { feedTools: {} },
+      '@/client/clear-home-diagnostics': { showHomeDiagnostics: () => undefined },
       './VideoTile.vue': {},
       './PostDay.vue': {},
       './LotteryDialog.vue': {},
     },
     {
+      webpackGitInfo: { branch: 'beta' },
       window: {
         setTimeout: (callback: () => void, delay: number) =>
           setTimeout(callback, delay === 500 ? 0 : delay),
@@ -556,12 +560,11 @@ test('fast scrolling drops stale reads without losing manual requests or marking
   assert.deepEqual(plain(view.postDetailQueue), ['1001'])
 })
 
-test('lottery checks and first-page warming have independent cancellation scopes', () => {
+test('lottery checks start in the selected filter and stop outside the post tab', () => {
   const { view } = feedEnvironment()
   view.items = Array.from({ length: 12 }, (_, i) => post({ id: String(1001 + i) }))
   view.drainPostQueue = () => undefined
-  view.prefetchPostBodies()
-  assert.equal(view.postDetailQueue.length, 6)
+  assert.equal(view.postDetailQueue.length, 0)
   view.section = 'post'
   view.lotteryOnly = true
   view.loadPostBodies()
@@ -569,9 +572,41 @@ test('lottery checks and first-page warming have independent cancellation scopes
   assert.equal(view.postDetailQueue.length, 12)
   view.section = 'video'
   view.trimPostReads()
-  assert.equal(view.postDetailQueue.length, 6)
+  assert.equal(view.postDetailQueue.length, 0)
   view.section = 'post'
   view.lotteryOnly = false
   view.trimPostReads()
   assert.equal(view.postDetailQueue.length, 0)
+})
+
+test('video filters retain unknown progress, completed parts and exclude hidden selections', () => {
+  const { view } = feedEnvironment()
+  const items = [1, 2, 3, 4].map(aid =>
+    post({
+      id: String(500 + aid),
+      kind: 'video',
+      video: { aid, bvid: 'BV' + aid },
+    }),
+  )
+  view.items = items
+  view.progressFor = item =>
+    ({
+      1: { completed: true },
+      2: { partCompleted: true, completed: false },
+      3: { position: 1, completed: false },
+    })[item.video.aid]
+  const visible = () => plain(view.visibleVideos.map(item => item.video.aid))
+  assert.deepEqual(visible(), [1, 2, 3, 4])
+  view.filterVideos({ target: { value: 'unfinished' } })
+  assert.deepEqual(visible(), [2, 3, 4])
+  view.selectedBvids = ['BV1', 'BV4']
+  assert.deepEqual(plain(view.selectedVideos.map(item => item.video.aid)), [4])
+  view.watchlaterAids.add(2)
+  view.selectUnfinished()
+  assert.deepEqual(plain(view.selectedBvids), ['BV3', 'BV4'])
+  view.filterVideos({ target: { value: 'completed' } })
+  assert.deepEqual(visible(), [1])
+  view.batchBusy = true
+  view.filterVideos({ target: { value: 'all' } })
+  assert.deepEqual(visible(), [1])
 })

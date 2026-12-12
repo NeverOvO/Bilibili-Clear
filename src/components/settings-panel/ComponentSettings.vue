@@ -1,31 +1,39 @@
 <template>
   <div class="component-settings" :class="{ selected }">
-    <button
-      type="button"
+    <component
+      :is="hasDetail ? 'button' : 'div'"
+      :type="hasDetail ? 'button' : undefined"
       class="component-settings-select"
-      :aria-pressed="selected"
-      :aria-label="`${componentData.displayName}，查看设置与说明`"
-      @click="$emit('select', componentData)"
+      :aria-label="hasDetail ? componentData.displayName + '，查看设置' : undefined"
+      @click="hasDetail && $emit('select', componentData)"
     >
-      <TagRing :tags="componentData.tags" aria-hidden="true" />
       <span class="component-settings-copy">
         <span class="display-name">{{ componentData.displayName }}</span>
-        <span class="component-settings-meta">
-          <span v-if="componentData.configurable !== false">
-            {{ settings.enabled ? '已启用' : '已关闭' }}
-          </span>
-          <span v-if="optionsCount > 0">{{ optionsCount }} 项设置</span>
-          <span v-else>功能说明</span>
-        </span>
+        <span v-if="hint" class="component-settings-meta">{{ hint }}</span>
       </span>
       <VIcon
-        v-if="componentData.configurable === false"
-        icon="right-arrow"
+        v-if="hasDetail"
+        icon="mdi-chevron-right"
         class="details-arrow"
         :size="16"
         aria-hidden="true"
       />
-    </button>
+    </component>
+    <select
+      v-if="componentData.name === 'clearHome'"
+      v-model="settings.options.mode"
+      class="clear-default-mode"
+      aria-label="默认首页"
+      :disabled="!settings.enabled"
+    >
+      <option
+        v-for="mode of Object.values(componentData.options.mode.dropdownEnum)"
+        :key="mode"
+        :value="mode"
+      >
+        {{ mode }}
+      </option>
+    </select>
     <div v-if="componentData.configurable !== false" class="component-settings-toggle" @click.stop>
       <SwitchBox
         v-model="settings.enabled"
@@ -36,14 +44,14 @@
 </template>
 
 <script lang="ts">
-import { getComponentSettings } from '@/core/settings'
+import { getComponentSettings, getGeneralSettings, isUserComponent } from '@/core/settings'
 import SwitchBox from '@/ui/SwitchBox.vue'
 import VIcon from '@/ui/icon/VIcon.vue'
-import TagRing from './TagRing.vue'
+import { featureHints } from './categories'
 import { OptionsMetadata } from '../component'
 
 export default Vue.extend({
-  components: { SwitchBox, TagRing, VIcon },
+  components: { SwitchBox, VIcon },
   props: {
     componentData: {
       type: Object,
@@ -60,6 +68,18 @@ export default Vue.extend({
     }
   },
   computed: {
+    hint() {
+      return featureHints[this.componentData.name]
+    },
+    hasDetail() {
+      return (
+        isUserComponent(this.componentData) ||
+        getGeneralSettings().devMode ||
+        this.componentData.configurable === false ||
+        this.componentData.extraOptions ||
+        (this.componentData.name !== 'clearHome' && this.optionsCount > 0)
+      )
+    },
     optionsCount() {
       return Object.values((this.componentData.options ?? {}) as OptionsMetadata).filter(
         option => !option.hidden,
@@ -94,14 +114,35 @@ export default Vue.extend({
     color: inherit;
     font: inherit;
     text-align: left;
-    cursor: pointer;
-    .tag-ring {
-      flex: 0 0 auto;
+    cursor: default;
+    &[type='button'] {
+      cursor: pointer;
     }
+
     &:focus-visible {
       outline: 2px solid var(--theme-color);
       outline-offset: -3px;
       border-radius: 5px;
+    }
+  }
+  .clear-default-mode {
+    align-self: center;
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    border: 1px solid var(--clear-panel-border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    background: var(--clear-panel-bg);
+  }
+  @media (max-width: 550px) {
+    flex-wrap: wrap;
+    .component-settings-select {
+      flex-basis: 65%;
+    }
+    .clear-default-mode {
+      order: 3;
+      margin: 0 0 10px 12px;
     }
   }
   .component-settings-copy {

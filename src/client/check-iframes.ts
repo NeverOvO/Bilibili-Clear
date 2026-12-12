@@ -20,13 +20,6 @@ export const checkIframes = () => {
   if (location.hostname !== 'www.bilibili.com') {
     return false
   }
-  // The parent owns this native player, including its controls and lifetime.
-  if (
-    /^\/video\//.test(location.pathname) &&
-    new URLSearchParams(location.search).get('bilibili_clear_shorts') === '1'
-  ) {
-    return false
-  }
   // Only dedicated embedded players need their own enhancement runtime. Navigation,
   // login, messaging and other helper frames keep their native behavior without it.
   return embeddedPlayerPaths.includes(location.pathname)

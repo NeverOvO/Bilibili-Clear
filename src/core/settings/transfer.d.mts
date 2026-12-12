@@ -4,6 +4,8 @@ export interface DistributionManifest {
   schemaVersion: number
   components: { name: string }[]
   plugins: { name: string }[]
+  retiredComponents?: string[]
+  retiredPlugins?: string[]
 }
 export const settingsStorageKeys: string[]
 export function validateSettingsExport<T>(input: T, options?: { partial?: boolean }): T

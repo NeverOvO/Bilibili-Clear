@@ -1,8 +1,6 @@
 import { defineComponentMetadata } from '@/components/define'
-import { getVideoCoverUrlByAid, getBlobByAid } from '@/components/video/video-cover'
 import { PackageEntry } from '@/core/download'
 import { videoAndBangumiUrls } from '@/core/utils/urls'
-import { Toast } from '@/core/toast'
 import { DownloadVideoAssets } from '../../video/download/types'
 import { CoverDownloadType } from './types'
 
@@ -35,6 +33,8 @@ export const component = defineComponentMetadata({
             if (!enabled) {
               return []
             }
+            const { Toast } = await import('@/core/toast')
+            const { getBlobByAid } = await import('@/components/video/video-cover')
             const toast = Toast.info('获取封面中...', '下载封面')
             let downloadedItemCount = 0
             const results = await Promise.allSettled(
@@ -66,6 +66,7 @@ export const component = defineComponentMetadata({
             if (!enabled) {
               return []
             }
+            const { getVideoCoverUrlByAid } = await import('@/components/video/video-cover')
             return Promise.all(
               infos.map(async info => {
                 return {

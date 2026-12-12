@@ -26,7 +26,7 @@
         >
           <VButton>
             <VIcon icon="mdi-home-outline" :size="20" />
-            主页
+            GitHub 项目
           </VButton>
         </a>
         <VButton class="feedback script-link" @click="openFeedback">
@@ -56,7 +56,7 @@
           {{ action.displayName }}
         </VButton>
       </div>
-      <div class="tip">导出设置的文件命名格式可在通用设置中修改</div>
+      <div class="tip">由 NeverOvO 维护 · 基于 Bilibili Evolved 开发</div>
     </div>
   </div>
 </template>

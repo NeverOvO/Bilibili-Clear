@@ -4,7 +4,6 @@
       ref="button"
       name="下载视频"
       icon="mdi-download"
-      @mouseover="createDownloadPanel()"
       @click="toggleDownloadPanel()"
     ></DefaultWidget>
   </div>

@@ -52,32 +52,7 @@ class ElementStub extends EventTarget {
   }
 }
 
-class MediaStub extends ElementStub {
-  paused = true
-  ended = false
-  muted = false
-  volume = 1
-  readyState = 1
-  duration = 100
-  autoplay = true
-  preload = ''
-  tagName = 'VIDEO'
-  playCalls = 0
-  play() {
-    this.playCalls++
-    this.paused = false
-    this.dispatchEvent(new Event('playing'))
-    return Promise.resolve()
-  }
-  pause() {
-    this.paused = true
-    this.dispatchEvent(new Event('pause'))
-  }
-}
-
-const bvid = 'BV0000000001'
 const origin = 'https://www.bilibili.com'
-const playerUrl = `${origin}/video/${bvid}/`
 const environment = () => {
   let timerId = 0
   const timers = new Map<number, { callback: () => void; delay: number }>()
@@ -102,8 +77,7 @@ const environment = () => {
     callback()
     return [observer]
   }
-  const makeDocument = (url: string, media?: MediaStub) => {
-    let player: ElementStub | null = null
+  const makeDocument = (url: string) => {
     const document = Object.assign(new EventTarget(), {
       URL: url,
       body: new ElementStub(),
@@ -116,16 +90,10 @@ const environment = () => {
         if (selector.includes('lottery-result')) {
           return this.result
         }
-        return selector.includes('bpx-player-container') ? player : null
+        return null
       },
       querySelectorAll: () => [],
     })
-    player = media
-      ? Object.assign(new ElementStub(), {
-          parentElement: document.body,
-          querySelector: (selector: string) => (selector.includes('bwp-video') ? null : media),
-        })
-      : null
     return document
   }
   const initial = makeDocument('about:blank')
@@ -151,11 +119,7 @@ const environment = () => {
     imports: {
       '@/core/observer': {
         childListSubtree,
-        observeMediaTree: (doc: unknown, callback: () => void) =>
-          childListSubtree(doc, callback)[0],
       },
-      '@/core/style': { addStyle: () => ({ isConnected: true, remove: () => undefined }) },
-      './native-player.scss': '',
     },
     globals: { window, document: { hidden: false }, location: { origin }, clearTimeout: cancel },
     attach(document: ReturnType<typeof makeDocument>) {
@@ -176,75 +140,6 @@ const environment = () => {
     },
   }
 }
-
-test('native player resets readiness and rearms timeout after a same-video document reload', async () => {
-  const env = environment()
-  const { mountNativePlayer } = loadModule('native-player.ts', env.imports, env.globals)
-  const states: any[] = []
-  const controller = mountNativePlayer(env.iframe, {
-    bvid,
-    cid: 123,
-    onState: state => states.push(state),
-  })
-  env.attach(env.makeDocument(playerUrl, new MediaStub()))
-  await Promise.resolve()
-  assert.equal(states.at(-1).ready, true)
-  assert.equal(states.at(-1).playing, true)
-  env.attach(env.makeDocument(playerUrl))
-  assert.equal(states.at(-1).ready, false)
-  assert.equal(states.at(-1).playing, false)
-  env.fireTimeout(25000)
-  assert.match(states.at(-1).error, /加载超时/)
-  assert.equal(env.iframe.src, 'about:blank')
-  controller.dispose()
-  assert.equal(env.timers.size, 0)
-})
-
-test('preloaded player cannot play until activation and owned playback recovers a media error', async () => {
-  const env = environment()
-  const { mountNativePlayer } = loadModule('native-player.ts', env.imports, env.globals)
-  const states: any[] = []
-  const controller = mountNativePlayer(env.iframe, {
-    bvid,
-    cid: 123,
-    preload: true,
-    onState: state => states.push(state),
-  })
-  const media = new MediaStub()
-  env.attach(env.makeDocument(playerUrl, media))
-  assert.equal(media.playCalls, 0)
-  assert.equal(media.muted, true)
-  await controller.play()
-  assert.equal(media.playCalls, 1)
-  assert.equal(media.muted, false)
-  media.dispatchEvent(new Event('error'))
-  assert.ok(states.at(-1).error)
-  media.dispatchEvent(new Event('playing'))
-  assert.equal(states.at(-1).error, '')
-  controller.dispose()
-  assert.equal(media.paused, true)
-})
-
-test('native player stops when document ownership changes and ignores late media events', async () => {
-  const env = environment()
-  const { mountNativePlayer } = loadModule('native-player.ts', env.imports, env.globals)
-  const states: any[] = []
-  const controller = mountNativePlayer(env.iframe, {
-    bvid,
-    cid: 123,
-    onState: state => states.push(state),
-  })
-  const media = new MediaStub()
-  env.attach(env.makeDocument(playerUrl, media))
-  await Promise.resolve()
-  env.attach(env.makeDocument(`${origin}/video/BV0000000002/`, new MediaStub()))
-  assert.match(states.at(-1).error, /离开当前推荐视频/)
-  const last = states.at(-1)
-  media.dispatchEvent(new Event('playing'))
-  assert.equal(states.at(-1), last)
-  assert.equal(env.iframe.src, 'about:blank')
-  controller.dispose()
-})
 
 test('lottery URL only accepts the official origin, path, business type and matching post', () => {
   const { getNativeLotteryDetailUrl } = loadModule('native-lottery.ts', { '@/core/observer': {} })
@@ -291,47 +186,4 @@ test('lottery frame stays loading for an empty SPA and releases its document on 
   dispose()
   assert.equal(env.iframe.src, 'about:blank')
   assert.equal(env.timers.size, 0)
-})
-
-test('recommendation filtering rejects ads, non-video entries and metadata/tag dramas', async () => {
-  const env = environment()
-  const calls: string[] = []
-  const candidates = [
-    { bvid, goto: 'av', title: '普通视频' },
-    { bvid: 'BV0000000002', goto: 'av', title: '广告', is_ad: 1 },
-    { bvid: 'BV0000000003', goto: 'live', title: '直播' },
-    { bvid: 'BV0000000004', goto: 'av', title: '普通标题' },
-    { bvid, goto: 'av', title: '重复视频' },
-  ]
-  const fetch = async (input: string) => {
-    const url = new URL(input)
-    calls.push(url.pathname)
-    let data: any
-    if (url.pathname.endsWith('/rcmd')) {
-      data = { item: candidates }
-    } else if (url.pathname.endsWith('/view')) {
-      const id = url.searchParams.get('bvid')
-      data = {
-        bvid: id,
-        aid: id === bvid ? 1 : 4,
-        cid: 123,
-        owner: { mid: 88, name: 'UP' },
-        title: '视频',
-        pic: 'https://i0.hdslb.com/cover.jpg',
-      }
-    } else {
-      data = url.searchParams.get('aid') === '4' ? [{ tag_name: '短剧' }] : []
-    }
-    return { ok: true, json: async () => ({ code: 0, data }) }
-  }
-  const { fetchRecommendations } = loadModule(
-    'recommendations.ts',
-    { '@/core/utils': { getUID: () => '123' } },
-    { ...env.globals, fetch },
-  )
-  const batch = await fetchRecommendations()
-  assert.equal(batch.items.length, 1)
-  assert.equal(batch.items[0].bvid, bvid)
-  assert.equal(batch.filtered, 4)
-  assert.equal(calls.filter(item => item.endsWith('/view')).length, 2)
 })

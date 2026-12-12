@@ -18,9 +18,6 @@ export const homeSnapshotScript = (target: EventTarget | null) => {
 
 export const homeViewMode = () => {
   const classes = document.documentElement?.classList
-  if (classes?.contains('clear-shorts-active')) {
-    return 'shorts'
-  }
   return classes?.contains('clear-following-active') ? 'following' : 'native'
 }
 

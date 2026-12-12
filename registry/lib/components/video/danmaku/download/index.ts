@@ -1,7 +1,6 @@
 import { defineComponentMetadata } from '@/components/define'
 import { PackageEntry } from '@/core/download'
 import { hasVideo } from '@/core/spin-query'
-import { Toast } from '@/core/toast'
 import { videoAndBangumiUrls } from '@/core/utils/urls'
 import { DownloadVideoAssets } from '../../download/types'
 import { DanmakuDownloadType } from './utils'
@@ -19,7 +18,6 @@ export const component = defineComponentMetadata({
     displayName: '下载视频 - 下载弹幕支持',
     setup: ({ addData }) => {
       addData('downloadVideo.assets', async (assets: DownloadVideoAssets[]) => {
-        const { getBlobByType } = await import('./utils')
         assets.push({
           name: 'downloadDanmaku',
           displayName: '下载弹幕',
@@ -34,6 +32,8 @@ export const component = defineComponentMetadata({
             if (!enabled) {
               return []
             }
+            const { Toast } = await import('@/core/toast')
+            const { getBlobByType } = await import('./utils')
             const toast = Toast.info('获取弹幕中...', '下载弹幕')
             let downloadedItemCount = 0
             const results = await Promise.allSettled(

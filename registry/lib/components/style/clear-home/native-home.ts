@@ -1,4 +1,4 @@
-// Do not intercept site requests or touch the header, login, navigation or the shorts iframe.
+// Do not intercept site requests or touch the header, login, navigation.
 const previews = [
   '.bili-feed4-layout video',
   '.bili-feed4 video',

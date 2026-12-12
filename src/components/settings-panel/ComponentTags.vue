@@ -1,7 +1,6 @@
 <template>
-  <nav class="component-tags-preview" aria-label="功能分类与项目设置">
+  <nav class="component-tags-preview" aria-label="Bilibili Clear 设置分类">
     <div class="component-tags">
-      <div class="navigation-label">功能分类</div>
       <button
         v-for="t of tags"
         :key="t.name"
@@ -13,13 +12,12 @@
       >
         <VIcon :size="19" :icon="t.icon" :style="{ color: t.color }" aria-hidden="true" />
         <span class="tag-name">{{ t.displayName }}</span>
-        <span class="tag-count">{{ t.count }}</span>
       </button>
     </div>
     <div class="component-tags-secondary">
-      <div class="navigation-label">扩展与设置</div>
+      <div v-if="selectedTagName === 'advanced'" class="navigation-label">扩展管理</div>
       <button
-        v-for="t of subPages"
+        v-for="t of visiblePages"
         :key="t.name"
         type="button"
         class="component-tags-item"
@@ -53,6 +51,13 @@ export default Vue.extend({
       selectedSubPageOpen: false,
       selectedSubPageTrigger: null as EventTarget | null,
     }
+  },
+  computed: {
+    visiblePages() {
+      return this.selectedTagName === 'advanced'
+        ? this.subPages
+        : this.subPages.filter(page => page.name === 'about')
+    },
   },
   created() {
     this.refreshTags()
@@ -165,11 +170,6 @@ export default Vue.extend({
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .tag-count {
-      color: var(--clear-panel-muted, #6b7a86);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
     &:hover {
       background-color: var(--clear-panel-border, #e2e9ee);
     }
@@ -199,9 +199,6 @@ export default Vue.extend({
       gap: 7px;
       padding: 8px;
       font-size: 12px;
-      .tag-count {
-        display: none;
-      }
     }
   }
 }

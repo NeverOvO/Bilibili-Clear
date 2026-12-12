@@ -405,7 +405,6 @@ const componentHarness = () => {
     './native-lottery': { startNativeLotteryBridge: () => undefined },
     './page-title': { markClearPageTitle: () => undefined },
     './home.scss': { default: '' },
-    './shorts.scss': { default: '' },
     './ClearHome.vue': { default: {} },
   }
   const api = load('registry/lib/components/style/clear-home/index.ts', mocks, {
@@ -498,4 +497,33 @@ test('unload disconnects an early body observer and prevents its deferred lifecy
   assert.equal(h.counts().observerDisconnected, 1)
   assert.equal(h.counts().created, 0)
   assert.equal(h.counts().tracking, 0)
+})
+
+test('beta logs stay available on demand without a persistent startup overlay', () => {
+  const h = browser()
+  let open: () => void
+  const api = load('src/client/clear-home-diagnostics.ts', diagnosticMocks, {
+    ...h,
+    GM_registerMenuCommand: (_title: string, command: () => void) => {
+      open = command
+    },
+    webpackGitInfo: { branch: 'beta' },
+    performance: { now: () => 500, getEntriesByType: () => [] },
+  })
+  api.startHomeStartupDiagnostics()
+  const panel = () => h.document.getElementById('bilibili-clear-startup-diagnostics')
+  assert.equal(panel(), undefined)
+  open()
+  const first = panel()
+  assert.ok(first)
+  open()
+  assert.equal(panel(), first)
+  api.setDiagnosticsDialogOpen(true)
+  assert.equal(first.hidden, true)
+  api.setDiagnosticsDialogOpen(false)
+  assert.equal(first.hidden, false)
+  first.shadow.find(element => element.textContent === '关闭').dispatchEvent(new Event('click'))
+  assert.equal(panel(), undefined)
+  open()
+  assert.ok(panel())
 })

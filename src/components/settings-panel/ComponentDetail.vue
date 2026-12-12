@@ -19,12 +19,6 @@
           <span>返回</span>
         </button>
       </div>
-      <div class="component-detail-tags">
-        <div v-for="t of componentData.tags" :key="t.name" class="tag">
-          <div class="tag-color" :style="{ backgroundColor: t.color }"></div>
-          {{ t.displayName }}
-        </div>
-      </div>
       <div class="component-detail-separator"></div>
       <template
         v-if="(componentData.options && generatedOptions.length > 0) || componentData.extraOptions"
@@ -46,7 +40,7 @@
         </div>
         <div class="component-detail-separator"></div>
       </template>
-      <template v-if="!(componentData.options && !componentData.description)">
+      <template v-if="componentData.description && showTechnicalInfo">
         <ComponentDescription
           class="component-detail-description"
           :component-data="componentData"
@@ -56,7 +50,10 @@
       <div class="component-detail-grow"></div>
       <div class="component-detail-internal-data">
         <div class="component-detail-separator"></div>
-        <div v-if="componentData.commitHash" class="component-detail-internal-data-row">
+        <div
+          v-if="showTechnicalInfo && componentData.commitHash"
+          class="component-detail-internal-data-row"
+        >
           <div class="component-detail-commit">
             <span class="internal-name"
               >Commit: {{ componentData.commitHash.substring(0, 9) }}</span
@@ -71,7 +68,9 @@
           </div>
         </div>
         <div class="component-detail-internal-data-row">
-          <div class="internal-name">内部名称: {{ componentData.name }}</div>
+          <div v-if="showTechnicalInfo" class="internal-name">
+            内部名称: {{ componentData.name }}
+          </div>
           <MiniToast
             v-if="componentData.configurable !== false && componentActions.length > 0"
             placement="bottom"
@@ -109,7 +108,7 @@
 
 <script lang="ts">
 import { VIcon, MiniToast } from '@/ui'
-import { getComponentSettings } from '@/core/settings'
+import { getComponentSettings, getGeneralSettings, isUserComponent } from '@/core/settings'
 import type { AutoUpdateOptions } from '../auto-update'
 import { OptionsMetadata } from '../component'
 import ComponentDescription from './ComponentDescription.vue'
@@ -143,6 +142,9 @@ export default Vue.extend({
     }
   },
   computed: {
+    showTechnicalInfo() {
+      return getGeneralSettings().devMode || isUserComponent(this.componentData)
+    },
     generatedOptions() {
       return Object.entries((this.componentData.options ?? {}) as OptionsMetadata).filter(
         ([, option]) => !option.hidden,

@@ -66,7 +66,7 @@ export const init = async () => {
       .disableOnBalh &&
     coreApis.utils.matchUrlPattern('//www.bilibili.com/bangumi/play/')
   ) {
-    console.log('BALH detected, Bilibili Evolved is disabled.')
+    console.log('BALH detected, Bilibili Clear is disabled.')
     return
   }
 

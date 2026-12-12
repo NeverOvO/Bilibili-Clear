@@ -86,13 +86,24 @@ const insertSubscribeTime = (followTimeStr: string) => {
   container.appendChild(infoEl)
 }
 
-if (!(unsafeWindow as any).subscribeTimeHooked) {
-  ;(unsafeWindow as any).subscribeTimeHooked = true
+export const prepareEarly = () => {
+  if ((unsafeWindow as any).subscribeTimeHooked || typeof unsafeWindow.fetch !== 'function') {
+    return
+  }
   const originalFetch = unsafeWindow.fetch
   unsafeWindow.fetch = new Proxy(originalFetch, {
     apply(target, thisArg, args) {
-      const url = typeof args[0] === 'string' ? args[0] : args[0].url
-      const urlObj = new URL(url, location.origin)
+      const input = args[0]
+      const url = typeof input === 'string' ? input : input?.url ?? input?.href
+      if (typeof url !== 'string' || !url.includes('/x/relation/')) {
+        return target.apply(thisArg, args)
+      }
+      let urlObj: URL
+      try {
+        urlObj = new URL(url, location.href)
+      } catch {
+        return target.apply(thisArg, args)
+      }
 
       if (
         urlObj.hostname === 'api.bilibili.com' &&
@@ -108,12 +119,12 @@ if (!(unsafeWindow as any).subscribeTimeHooked) {
               .then(json => {
                 const list = json?.data?.list
                 if (!Array.isArray(list)) {
-                  console.warn('接口数据结构异常:', json)
+                  console.warn('关注列表接口数据结构异常')
                   return
                 }
                 list.forEach(user => {
                   if (typeof user.mid === 'number' && typeof user.mtime === 'number') {
-                    const label = url.includes('/fans') ? 'Ta 关注你的时间' : '你关注 Ta 的时间'
+                    const label = urlObj.pathname.includes('/fans') ? 'Ta 关注你的时间' : '你关注 Ta 的时间'
                     midMap[user.mid] = { mtime: user.mtime, label }
                     const dateStr = new Date(user.mtime * 1000).toLocaleString()
                     insertFollowTimeToCard(user.mid, dateStr, label)
@@ -134,9 +145,12 @@ if (!(unsafeWindow as any).subscribeTimeHooked) {
       return target.apply(thisArg, args)
     },
   })
+  ;(unsafeWindow as any).subscribeTimeHooked = true
 }
 
 const entry = async () => {
+  // Independently installed extensions do not run the built-in registration hook.
+  prepareEarly()
   try {
     const { addImportantStyle } = await import('@/core/style')
     const { default: style } = await import('./subscribe-time.scss')

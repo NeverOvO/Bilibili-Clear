@@ -1,4 +1,4 @@
-import { allMutations, videoChange } from './observer'
+import { onDomMutation, videoChange } from './observer'
 import { bwpVideoFilter, waitForForeground } from './utils'
 
 /** 轮询设置 */
@@ -35,152 +35,136 @@ export const sq = <T>(
     ...defaultConfig,
     ...config,
   }
-  return new Promise<T | null>(resolve => {
+  return new Promise<T | null>((resolve, reject) => {
     let target: T | null = null
     let queryTimes = 0
+    let stopped = false
     const stop = () => {
+      stopped = true
       resolve(target)
     }
     const tryQuery = () => {
+      if (stopped) {
+        return
+      }
       if (queryTimes > combinedConfig.maxRetry) {
         resolve(null)
         return
       }
-      target = query()
-      if (condition(target, stop) === true) {
-        resolve(target)
-      } else {
-        setTimeout(() => {
-          if (typeof document === 'undefined') {
-            tryQuery()
-            return
-          }
-          // console.log('request query')
-          waitForForeground(() => {
-            // console.log('has focus, start query', query)
-            queryTimes++
-            tryQuery()
-          })
-        }, combinedConfig.queryInterval)
+      try {
+        target = query()
+        if (condition(target, stop) || stopped) {
+          stop()
+          return
+        }
+      } catch (error) {
+        reject(error)
+        return
       }
+      queryTimes++
+      setTimeout(() => {
+        if (typeof document === 'undefined') {
+          tryQuery()
+        } else if (!stopped) {
+          waitForForeground(tryQuery)
+        }
+      }, combinedConfig.queryInterval)
     }
     tryQuery()
   })
 }
 
-const selectCache = new Map<string, Promise<unknown>>()
-const selectPromise = <T = Element>(
-  query: string | (() => T | null),
-  getPromise: (realQuery: () => T | null) => Promise<T>,
-) => {
-  let realQuery: () => T | null
-  if (typeof query === 'string') {
-    if (selectCache.has(query)) {
-      return selectCache.get(query) as Promise<T>
-    }
-    realQuery = () => document.querySelector(bwpVideoFilter(query)) as any
-  } else {
-    realQuery = query
-  }
-  const sqPromise = getPromise(realQuery)
-  if (typeof query === 'string') {
-    const promise = sqPromise.then(result => {
-      selectCache.delete(query)
-      return result
-    })
-    selectCache.set(query, promise)
-    return promise
-  }
-  return sqPromise
-}
-/**
- * 轮询选择DOM元素, 也可选择其他任意对象, 得到非`null`且非`undefined`时结束
- * @param query 选择器字符串(用于`document.querySelector`中), 或其他任意有返回的函数
- * @param config 轮询设置
- */
-export const select = <T = Element>(query: string | (() => T | null), config?: SpinQueryConfig) =>
-  selectPromise(query, realQuery => sq(realQuery, v => v !== null && v !== undefined, config))
+const pendingSelections = new Map<string, Promise<unknown>>()
 
-/**
- * 通过Observer等待惰性加载的DOM元素, 也可选择其他任意对象, 得到非`null`且非`undefined`时结束
- *
- * 结束之前每当DOM发生变化就会再次进行查询
- * @param query 选择器字符串(用于`document.querySelector`中), 或其他任意有返回的函数
- */
+// Only coalesce identical waits. A timed poll and a lazy subscription have different lifetimes.
+const selectPromise = <T, R>(
+  query: string | (() => T),
+  selectDom: (selector: string) => T,
+  wait: (read: () => T) => Promise<R>,
+  kind: string,
+): Promise<R> => {
+  if (typeof query !== 'string') {
+    return wait(query)
+  }
+  const key = `${kind}:${query}`
+  const pending = pendingSelections.get(key)
+  if (pending) {
+    return pending as Promise<R>
+  }
+  const selector = bwpVideoFilter(query)
+  const promise = wait(() => selectDom(selector)).finally(() => pendingSelections.delete(key))
+  pendingSelections.set(key, promise)
+  return promise
+}
+
+const waitForMutation = <T>(query: () => T, ready: (result: T) => boolean) =>
+  new Promise<T>((resolve, reject) => {
+    let unsubscribe: () => void
+    const check = () => {
+      try {
+        const result = query()
+        if (!ready(result)) {
+          return false
+        }
+        resolve(result)
+      } catch (error) {
+        reject(error)
+      }
+      unsubscribe?.()
+      return true
+    }
+    if (!check()) {
+      unsubscribe = onDomMutation(check)
+    }
+  })
+
+const pollKey = (kind: string, config?: SpinQueryConfig) =>
+  `${kind}:${config?.maxRetry ?? defaultConfig.maxRetry}:${
+    config?.queryInterval ?? defaultConfig.queryInterval
+  }`
+
+const present = (value: unknown) => value !== null && value !== undefined
+const nonEmpty = (value: { length: number }) => value?.length > 0
+
+/** 轮询单个目标，超时返回 null。 */
+export const select = <T = Element>(query: string | (() => T | null), config?: SpinQueryConfig) =>
+  selectPromise(
+    query,
+    selector => document.querySelector(selector) as T | null,
+    read => sq(read, present, config),
+    pollKey('one', config),
+  )
+
+/** 先查询一次，再按 DOM 变化等待目标，完成后移除监听。 */
 export const selectLazy = <T = Element>(query: string | (() => T | null)) =>
   selectPromise(
     query,
-    realQuery =>
-      new Promise<T>(resolve => {
-        allMutations(() => {
-          const result = realQuery()
-          if (result !== null && result !== undefined) {
-            resolve(result)
-          }
-        })
-      }),
+    selector => document.querySelector(selector) as T | null,
+    read => waitForMutation(read, present) as Promise<T>,
+    'lazy',
   )
 
-const selectAllCache = new Map<string, Promise<unknown>>()
-const selectAllPromise = <T extends { length: number } = Element[]>(
-  query: string | (() => T),
-  getPromise: (realQuery: () => T) => Promise<T>,
-): Promise<T> => {
-  let realQuery: () => T
-  if (typeof query === 'string') {
-    if (selectAllCache.has(query)) {
-      return selectAllCache.get(query) as Promise<T>
-    }
-    realQuery = () => Array.from(document.querySelectorAll(bwpVideoFilter(query))) as any
-  } else {
-    realQuery = query
-  }
-  const handleResult = (result: T) => {
-    if (result === null) {
-      return [] as any
-    }
-    return result
-  }
-  const sqPromise = getPromise(realQuery)
-  if (typeof query === 'string') {
-    const promise = sqPromise.then(result => {
-      selectAllCache.delete(query)
-      return handleResult(result)
-    })
-    selectAllCache.set(query, promise)
-    return promise
-  }
-  return sqPromise.then(result => handleResult(result))
-}
-/**
- * 轮询选择所有匹配的DOM元素, 也可选择其他任意的`{ length: number }`, 在得到大于等于1个元素后结束, 轮询失败返回空数组
- * @param query 选择器字符串(用于`document.querySelectorAll`中), 或任意返回数组类型的函数
- * @param config 轮询设置
- */
+/** 轮询所有目标，超时返回空数组。 */
 export const selectAll = <T extends { length: number } = Element[]>(
   query: string | (() => T),
   config?: SpinQueryConfig,
-) => selectAllPromise(query, realQuery => sq(realQuery, elements => elements.length > 0, config))
-/**
- * 通过Observer等待惰性加载的DOM元素, 选择所有匹配的DOM元素, 也可选择其他任意的`{ length: number }`, 在得到大于等于1个元素后结束
- *
- * 结束之前每当DOM发生变化就会再次进行查询
- * @param query 选择器字符串(用于`document.querySelectorAll`中), 或任意返回数组类型的函数
- */
+) =>
+  selectPromise(
+    query,
+    selector => Array.from(document.querySelectorAll(selector)) as unknown as T,
+    async read => (await sq(read, nonEmpty, config)) ?? ([] as unknown as T),
+    pollKey('all', config),
+  )
+
+/** 在首批匹配元素出现后停止监听，空集合继续等待。 */
 export const selectAllLazy = <T extends { length: number } = Element[]>(
   query: string | (() => T),
 ) =>
-  selectAllPromise(
+  selectPromise(
     query,
-    realQuery =>
-      new Promise<T>(resolve => {
-        allMutations(() => {
-          const result = realQuery()
-          if (result !== null && result !== undefined) {
-            resolve(result)
-          }
-        })
-      }),
+    selector => Array.from(document.querySelectorAll(selector)) as unknown as T,
+    read => waitForMutation(read, nonEmpty),
+    'lazy-all',
   )
 
 /**

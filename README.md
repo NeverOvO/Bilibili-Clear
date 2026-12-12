@@ -4,7 +4,7 @@
 
 一次安装，直接使用。Bilibili Clear 内置 37 项功能，覆盖首页、视频、动态、评论、直播和下载；每项功能都保留独立开关与选项。
 
-由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.1.4**，测试版为 **4.1.5 Beta 2**（`4.1.5.2`）。
+由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.1.4**，测试版为 **4.1.5 Beta 3**（`4.1.5.3`）。
 
 [安装](#安装) · [功能](#内置功能) · [迁移设置](#迁移已有设置) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/NeverOvO/Bilibili-Clear/issues)
 
@@ -86,7 +86,7 @@ Beta 2 在卡顿诊断开启时，将启动日志归入对应页面会话，复�
 
 **[安装正式版 4.1.4](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
 
-**[安装 4.1.5 Beta 2](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
+**[安装 4.1.5 Beta 3](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
 
 正式版从 `master` 获取更新，测试版从 `beta` 获取更新。已安装旧测试版时，可在脚本管理器中检查更新。切换渠道时，点击对应安装链接覆盖安装，再刷新已打开的 B 站页面即可。
 
@@ -150,7 +150,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次测试版的改动见 [4.1.5 Beta 2 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.5.2)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
+本次测试版的改动见 [4.1.5 Beta 3 更新记录](CHANGELOG.md)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

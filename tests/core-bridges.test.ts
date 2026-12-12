@@ -19,6 +19,105 @@ const load = (file: string, globals: Record<string, unknown>) => {
   return module.exports
 }
 
+const selectionHarness = () => {
+  const callbacks = new Set<() => void>()
+  let matches: string[] = []
+  const api = load('src/core/spin-query.ts', {
+    document: {
+      querySelector: () => matches[0] ?? null,
+      querySelectorAll: () => matches,
+    },
+    setTimeout,
+    require: (id: string) =>
+      id === './observer'
+        ? {
+            onDomMutation(callback: () => void) {
+              callbacks.add(callback)
+              return () => callbacks.delete(callback)
+            },
+          }
+        : { bwpVideoFilter: (selector: string) => selector, waitForForeground: fn => fn() },
+  })
+  return {
+    api,
+    callbacks,
+    update(items: string[]) {
+      matches = items
+      callbacks.forEach(callback => callback())
+    },
+  }
+}
+
+test('lazy selections share work, survive an empty result and release their subscriptions', async () => {
+  const { api, callbacks, update } = selectionHarness()
+  const first = api.selectLazy('.item')
+  const all = api.selectAllLazy('.item')
+  assert.equal(first, api.selectLazy('.item'))
+  assert.equal(await api.select('.item', { maxRetry: 0, queryInterval: 0 }), null)
+  update([])
+  assert.equal(callbacks.size, 2)
+  update(['first', 'second'])
+  assert.equal(await first, 'first')
+  assert.deepEqual(Array.from(await all), ['first', 'second'])
+  assert.equal(callbacks.size, 0)
+  assert.equal(await api.selectLazy('.item'), 'first')
+  assert.equal(callbacks.size, 0)
+})
+
+test('a failing DOM lookup and an explicit polling stop both terminate their work', async () => {
+  const { api, callbacks, update } = selectionHarness()
+  let attempts = 0
+  const result = api.selectLazy(() => {
+    if (++attempts > 1) {
+      throw new Error('lookup failed')
+    }
+    return null
+  })
+  update([])
+  await assert.rejects(result, /lookup failed/)
+  assert.equal(callbacks.size, 0)
+  let polls = 0
+  const value = await api.sq(
+    () => ++polls,
+    (_target: number, stop: () => void) => {
+      stop()
+      return false
+    },
+    { queryInterval: 0 },
+  )
+  assert.equal(value, 1)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(polls, 1)
+})
+
+test('default registration batches writes while respecting migration protection and listeners', () => {
+  const writes: string[] = []
+  const notifications: number[] = []
+  const settings = { components: { enabled: false } }
+  let writable = true
+  const api = load('src/core/settings/listener.ts', {
+    GM_setValue: (key: string) => writes.push(key),
+    require: (name: string) =>
+      name === './read'
+        ? { canPersistSettingsGroup: () => writable }
+        : { settingsInternalState: { settingsLoaded: true, internalSettings: settings } },
+  })
+  api.registeredListeners.set('components', [(value: number) => notifications.push(value)])
+  const change = (value: number) =>
+    api.settingsChangedHandler(value, undefined, 'components', ['components'])
+  api.batchSettingsWrites(() => {
+    change(1)
+    api.batchSettingsWrites(() => change(2))
+    assert.deepEqual(writes, [])
+  })
+  assert.deepEqual(writes, ['components'])
+  assert.deepEqual(notifications, [1, 2])
+  change(3)
+  writable = false
+  api.batchSettingsWrites(() => change(4))
+  assert.deepEqual(writes, ['components', 'components'])
+})
+
 const storageHarness = () => {
   let receive: (event: any) => void
   let sequence = 0

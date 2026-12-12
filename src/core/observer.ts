@@ -157,16 +157,45 @@ export const allMutations = (callback: MutationCallback) => {
   if (!measuredSubscribers.has(callback)) {
     measuredSubscribers.set(callback, traceMutationCallback(callback, 'allMutations subscriber'))
   }
-  // Extensions use the returned callback list to unsubscribe by function identity.
-  everyNodesObserver.callbacks.push(callback)
   if (!everyNodesObserver.observer) {
-    const [observer, config] = allMutationsOn(document.body, (records, source) =>
-      everyNodesObserver.callbacks.forEach(c => (measuredSubscribers.get(c) ?? c)(records, source)),
-    )
+    const [observer, config] = allMutationsOn(document.body, (records, source) => {
+      // A one-shot query may remove itself during dispatch.
+      const subscribers = everyNodesObserver.callbacks.slice()
+      for (const subscriber of subscribers) {
+        const handler = measuredSubscribers.get(subscriber) ?? subscriber
+        handler(records, source)
+      }
+    })
     everyNodesObserver.observer = observer
     everyNodesObserver.config = config
+    everyNodesObserver.callbacks.push(callback)
+    measuredSubscribers.get(callback)([], observer)
+  } else {
+    // Extensions use this list to unsubscribe by function identity.
+    everyNodesObserver.callbacks.push(callback)
   }
   return everyNodesObserver
+}
+
+/** Subscribe only to future changes. The caller handles its own initial lookup. */
+export const onDomMutation = (callback: () => void) => {
+  const subscriber: MutationCallback = records => {
+    if (records.length) {
+      callback()
+    }
+  }
+  const state = allMutations(subscriber)
+  return () => {
+    const index = state.callbacks.indexOf(subscriber)
+    if (index < 0) {
+      return
+    }
+    state.callbacks.splice(index, 1)
+    if (!state.callbacks.length) {
+      state.observer.disconnect()
+      state.observer = null
+    }
+  }
 }
 
 export const intersectionObserve = (
@@ -232,16 +261,21 @@ export const sizeChange = (target: ObserverTarget, callback: ResizeObserverCallb
 
 const setupUrlChangeListener = lodash.once(() => {
   let lastUrl = document.URL
-  const fireEvent = () => {
-    const event = new CustomEvent('urlChange', { detail: document.URL })
-    window.dispatchEvent(event)
-  }
-  allMutations(() => {
+  const checkUrl = () => {
     if (lastUrl !== document.URL) {
-      fireEvent()
       lastUrl = document.URL
+      window.dispatchEvent(new CustomEvent('urlChange', { detail: lastUrl }))
     }
-  })
+  }
+  const navigation = (window as Window & { navigation?: EventTarget }).navigation
+  if (navigation?.addEventListener) {
+    navigation.addEventListener('currententrychange', checkUrl)
+  } else {
+    // Older browsers need a fallback for history.pushState and replaceState.
+    window.addEventListener('popstate', checkUrl)
+    window.addEventListener('hashchange', checkUrl)
+    onDomMutation(checkUrl)
+  }
 })
 /**
  * 监听 URL 变化

@@ -3,6 +3,32 @@ import { Property, ValueChangeListener } from './types'
 import { canPersistSettingsGroup } from './read'
 
 export const registeredListeners = new Map<string, ValueChangeListener[]>()
+let pendingGroups: Set<string> | undefined
+
+/** Group synchronous default initialization without delaying listeners or ordinary user edits. */
+export const batchSettingsWrites = (update: () => void) => {
+  if (pendingGroups) {
+    update()
+    return
+  }
+  const changed = new Set<string>()
+  pendingGroups = changed
+  try {
+    update()
+  } finally {
+    pendingGroups = undefined
+    for (const key of changed) {
+      if (canPersistSettingsGroup()) {
+        try {
+          GM_setValue(key, settingsInternalState.internalSettings[key])
+        } catch (error) {
+          console.error(`内置功能的默认设置未能写入 ${key}，仅在当前页面生效。`, error)
+        }
+      }
+    }
+  }
+}
+
 export const settingsChangedHandler = (
   value: any,
   oldValue: any,
@@ -11,7 +37,12 @@ export const settingsChangedHandler = (
 ) => {
   if (settingsInternalState.settingsLoaded) {
     if (canPersistSettingsGroup()) {
-      GM_setValue(prop.toString(), settingsInternalState.internalSettings[prop.toString()])
+      const key = prop.toString()
+      if (pendingGroups) {
+        pendingGroups.add(key)
+      } else {
+        GM_setValue(key, settingsInternalState.internalSettings[key])
+      }
     }
     const path = propPath.join('.')
     // 如果父级是普通对象或数组也会通知, 但没有旧值

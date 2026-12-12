@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { createRequire } from 'node:module'
+import { compileStyle } from '@vue/compiler-sfc'
 import test from 'node:test'
 import vm from 'node:vm'
 import lodash from 'lodash'
@@ -92,9 +92,7 @@ test('protobuf light decodes the actual danmaku segment and view schemas', async
   assert.equal(Number(decodedView.dmSge.total), 3)
 })
 
-test('patched PostCSS preserves Vue 2 scoped style compilation', () => {
-  const fromLoader = createRequire(require.resolve('vue-loader/package.json'))
-  const { compileStyle } = fromLoader('@vue/component-compiler-utils')
+test('the Vue 3 SFC compiler preserves scoped style selectors', () => {
   const result = compileStyle({
     source: '.tile:hover { color: #00a1d6; } .tile > .icon { width: 24px; }',
     filename: 'AuditStyle.vue',

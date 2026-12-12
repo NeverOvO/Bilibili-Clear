@@ -1,4 +1,6 @@
 import { getComponentSettings } from '@/core/settings'
+import { visibleInside } from '@/core/observer'
+import { dq } from '@/core/utils'
 import { ComponentMetadata } from '../component'
 
 export const componentSettingsMixin = Vue.extend({
@@ -19,21 +21,25 @@ export const virtualScrollMixin = (containerSelector: string) =>
     data() {
       return {
         virtual: false,
+        visibilityObserver: null as IntersectionObserver | null,
       }
     },
-    async mounted() {
-      const { dq } = await import('@/core/utils')
-      const { visibleInside } = await import('@/core/observer')
+    mounted() {
       const element = this.$el as HTMLElement
       const container = dq(containerSelector) as HTMLElement
       if (!container) {
         console.warn('virtual container not found, virtual scroll will be disabled!')
         return
       }
-      visibleInside(element, container, '150% 0px', records => {
+      const [observer] = visibleInside(element, container, '150% 0px', records => {
         records.forEach(record => {
           this.virtual = !record.isIntersecting
         })
       })
+      this.visibilityObserver = observer
+    },
+    beforeUnmount() {
+      this.visibilityObserver?.disconnect()
+      this.visibilityObserver = null
     },
   })

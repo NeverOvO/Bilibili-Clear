@@ -1,4 +1,4 @@
-import { VueModule } from '../common-types'
+export { createComponentWithProps, mountVueApp, mountVueComponent } from './vue'
 
 /**
  * 当查询 video 元素且被灰度了 WasmPlayer 时, 更换为对 bwp-video 的查询, 否则会找不到 video 元素
@@ -174,24 +174,6 @@ export const matchPattern = (str: string, pattern: string | RegExp) => {
 /** 以`document.URL`作为被测字符串, 移除URL查询参数并调用`matchPattern` */
 export const matchUrlPattern = (pattern: string | RegExp) =>
   matchPattern(document.URL.replace(window.location.search, ''), pattern)
-/** 创建Vue组件的实例
- * @param module Vue组件模块对象
- * @param target 组件的挂载目标元素, 省略时不挂载直接返回
- */
-export const mountVueComponent = <T>(module: VueModule, target?: Element | string): Vue & T => {
-  const obj = 'default' in module ? module.default : module
-  const getInstance = (o: any) => {
-    if (o instanceof Function) {
-      // eslint-disable-next-line new-cap
-      return new o()
-    }
-    if (o.functional) {
-      return new (Vue.extend(o))()
-    }
-    return new Vue(o)
-  }
-  return getInstance(obj).$mount(target) as Vue & T
-}
 /** 是否处于其他网站的内嵌播放器中 */
 export const isEmbeddedPlayer = () =>
   window.location.host === 'player.bilibili.com' ||
@@ -733,20 +715,5 @@ export const simulateClick = (target: EventTarget, eventParams?: PointerEventIni
 /** 尝试获取元素对应的 Vue Data (仅适用于 Vue 2 组件) */
 export const getVue2Data = (el: any) =>
   // eslint-disable-next-line no-underscore-dangle
-  el.__vue__ ?? el.parentElement.__vue__ ?? el.children[0].__vue__ ?? el.__vueParentComponent
+  el?.__vue__ ?? el?.parentElement?.__vue__ ?? el?.children?.[0]?.__vue__ ?? el?.__vueParentComponent
 
-/**
- * 创建一个vue组件并动态注入 props
- *
- * 示例（脚本组件额外设置、小组件中传入参数值）：
- *   extraOptions: () => import('./Setting.vue').then(m => createComponentWithProps(m.default, { isWidget: false })),
- */
-export function createComponentWithProps(component: any, props: Record<string, any>) {
-  return Vue.extend({
-    render(h) {
-      return h(component, {
-        props,
-      })
-    },
-  })
-}

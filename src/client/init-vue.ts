@@ -1,35 +1,44 @@
-import { default as VueLibrary } from 'vue'
+import VueLibrary, { type ObjectDirective } from 'vue'
+
+type HitHandler = (event: MouseEvent | KeyboardEvent) => void
+const activeHandlers = new WeakMap<HTMLElement, HitHandler>()
+
+const onClick = function (this: HTMLElement, event: MouseEvent) {
+  const handler = activeHandlers.get(this)
+  handler?.call(this, event)
+}
+const onKeydown = function (this: HTMLElement, event: KeyboardEvent) {
+  const handler = activeHandlers.get(this)
+  if (handler && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault()
+    handler.call(this, event)
+  }
+}
+const hit: ObjectDirective<HTMLElement, HitHandler> = {
+  mounted(element, { value }) {
+    if (typeof value === 'function') {
+      activeHandlers.set(element, value)
+    }
+    element.addEventListener('click', onClick)
+    element.addEventListener('keydown', onKeydown)
+  },
+  updated(element, { value }) {
+    if (typeof value === 'function') {
+      activeHandlers.set(element, value)
+    } else {
+      activeHandlers.delete(element)
+    }
+  },
+  beforeUnmount(element) {
+    activeHandlers.delete(element)
+    element.removeEventListener('click', onClick)
+    element.removeEventListener('keydown', onKeydown)
+  },
+}
 
 export const initVue = () => {
-  // # 在 core 和 features 中使用同一个 Vue 库的实现方式
-  //
-  // 1. 在 core 中使用 commonjs 版本的 vue。通过配置 webpack/webpack.dev.ts, webpack/webpack.prod.ts 完成
-  // 2. 将 `window.Vue` 设置为 'vue' 模块的默认导出。在 src/client/init-vue.ts 中完成
-  // 3. 在 registry 中将 'vue' 设置为外部依赖，来源为 `window.Vue`。在 registry/webpack/config.ts 中完成
-  //
-  // 使用 commonjs 版本的原因：为了使 `window.Vue` 同时包含 Vue 2.7 提供的具名导出 API。（见：https://v2.vuejs.org/v2/guide/migration-vue-2-7.html#Notes-on-API-exposure）
+  // Registry bundles expect both the constructor and named Vue APIs on this same object.
+  VueLibrary.configureCompat({ MODE: 2 })
+  VueLibrary.directive('hit', hit)
   window.Vue = VueLibrary
-
-  Vue.config.devtools = false
-  Vue.config.productionTip = false
-  Vue.directive('hit', {
-    inserted(el, { value }) {
-      if (value && typeof value === 'function') {
-        const wrapper = (e: KeyboardEvent | MouseEvent) => {
-          if (value.length > 0) {
-            value(e)
-          } else {
-            value()
-          }
-        }
-        el.addEventListener('click', value)
-        el.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            wrapper(e)
-          }
-        })
-      }
-    },
-  })
 }

@@ -1,16 +1,13 @@
 import ViewerComponent from './ImageViewer.vue'
+import { mountVueApp } from '@/core/utils'
 
-let vm: {
+type ImageViewer = {
   open: boolean
   setImage: (imageUrl: string, blobFilename?: string) => Promise<void>
-} & Vue
+}
+let vm: ReturnType<typeof mountVueApp<ImageViewer>>['instance']
 export const createContainer = async () => {
-  vm = new ViewerComponent({
-    propsData: {
-      image: '',
-      open: false,
-    },
-  }).$mount() as typeof vm
+  vm = mountVueApp<ImageViewer>(ViewerComponent).instance
   document.body.insertAdjacentElement('beforeend', vm.$el)
   return vm
 }

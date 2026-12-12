@@ -202,7 +202,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue'
+import { defineComponent, markRaw } from 'vue'
 import { fetchRecommendations, getRecommendationAccount, RecommendedVideo } from './recommendations'
 import { mountNativePlayer, NativePlayerState } from './native-player'
 
@@ -241,6 +241,8 @@ const queueTarget = 10
 const coverWaitLimit = 3000
 
 export default defineComponent({
+  compatConfig: { MODE: 3 },
+  emits: ['close'],
   name: 'ClearShortsView',
   props: { accountId: { type: String, default: getRecommendationAccount } },
   data() {
@@ -258,16 +260,16 @@ export default defineComponent({
       suspended: false,
       request: null as AbortController | null,
       loadTask: null as Promise<void> | null,
-      seen: new Set<string>(),
+      seen: markRaw(new Set<string>()),
       blockedAuthors: readBlocked(this.accountId),
       lastHidden: null as RecommendedVideo | null,
       player: null as NativePlayer | null,
       playerState: initialPlayerState(),
       playerSlots: initialPlayerSlots(),
-      slotPlayers: new Map<number, NativePlayer>(),
+      slotPlayers: markRaw(new Map<number, NativePlayer>()),
       playerEpoch: 0,
       activePlayerKey: 0,
-      coverPreloads: new Map<string, HTMLImageElement>(),
+      coverPreloads: markRaw(new Map<string, HTMLImageElement>()),
       coverVisible: false,
       coverTimer: undefined as number | undefined,
       wheelDelta: 0,
@@ -317,7 +319,7 @@ export default defineComponent({
     window.addEventListener('focus', this.checkAccount)
     this.loadMore()
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     this.cancelLoading()
     this.disposePlayers()

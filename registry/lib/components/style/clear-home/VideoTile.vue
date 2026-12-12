@@ -138,6 +138,8 @@ const duration = (seconds: number) => {
     : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
 }
 export default {
+  compatConfig: { MODE: 3 },
+  emits: ['select-toggle', 'watchlater-change'],
   props: {
     item: { type: Object as PropType<FollowingItem>, required: true },
     progress: { type: Object as PropType<WatchProgress>, default: undefined },

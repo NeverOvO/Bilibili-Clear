@@ -1,5 +1,6 @@
 import { defineComponentMetadata } from '@/components/define'
 import { select } from '@/core/spin-query'
+import { mountVueApp } from '@/core/utils'
 import { liveUrls } from '@/core/utils/urls'
 
 export const component = defineComponentMetadata({
@@ -74,12 +75,7 @@ export const component = defineComponentMetadata({
     }
 
     const ShowArea = await import('./ShowArea.vue').then(m => m.default)
-    const instance = new ShowArea({
-      propsData: {
-        areaInfo,
-      },
-    })
-    instance.$mount()
+    const { instance } = mountVueApp(ShowArea, { areaInfo })
     if (parentEl) {
       parentEl.insertBefore(instance.$el, anchor.nextSibling)
     } else {

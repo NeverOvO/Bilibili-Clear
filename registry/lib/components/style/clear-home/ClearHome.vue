@@ -101,6 +101,7 @@ import ShortsView from './ShortsView.vue'
 import HomeNavigation from './HomeNavigation.vue'
 
 export default {
+  compatConfig: { MODE: 3 },
   components: { ClearBrandIcon, ClearActionIcon, FollowingFeed, ShortsView, HomeNavigation },
   data() {
     const savedMode = getComponentSettings('clearHome').options.mode
@@ -155,7 +156,7 @@ export default {
     )
     this.scheduleBackToTop()
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const runtime = this.backToTopRuntime
     runtime.disposed = true
     runtime.observer?.disconnect()

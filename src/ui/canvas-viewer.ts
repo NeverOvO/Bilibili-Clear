@@ -1,4 +1,5 @@
 import { getData } from '@/plugins/data'
+import { mountVueApp } from '@/core/utils'
 import CanvasViewerVue from './CanvasViewer.vue'
 
 interface CanvasViewer {
@@ -7,13 +8,13 @@ interface CanvasViewer {
   setLoadingMessage: (messags: string | Error) => void
 }
 
-let vm: {
+type CanvasViewerInstance = CanvasViewer & {
   open: boolean
   canvas: HTMLCanvasElement
-} & CanvasViewer &
-  Vue
+}
+let vm: ReturnType<typeof mountVueApp<CanvasViewerInstance>>['instance']
 const createCanvasViewer = async () => {
-  vm = new CanvasViewerVue().$mount() as typeof vm
+  vm = mountVueApp<CanvasViewerInstance>(CanvasViewerVue).instance
   document.body.insertAdjacentElement('beforeend', vm.$el)
   return vm
 }

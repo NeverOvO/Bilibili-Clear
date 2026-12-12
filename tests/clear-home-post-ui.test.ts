@@ -39,12 +39,6 @@ const stateFor = (component: any, props = {}) => {
   for (const [name, getter] of Object.entries(component.computed ?? {})) {
     Object.defineProperty(state, name, { get: (getter as (...args: any[]) => any).bind(state) })
   }
-  state.$set = (target: any, key: string, value: any) => {
-    target[key] = value
-  }
-  state.$delete = (target: any, key: string) => {
-    delete target[key]
-  }
   state.$emit = () => undefined
   state.$nextTick = (fn: () => void) => fn()
   return state
@@ -110,12 +104,12 @@ test('all day groups share the concurrency limit and destroying one releases its
   first.queueVisibleImages()
   second.queueVisibleImages()
   assert.equal(Object.keys(second.requestedImages).length, 0)
-  component.beforeDestroy.call(first)
+  component.beforeUnmount.call(first)
   assert.equal(first.postRuntime.pending.size, 0)
   assert.equal(first.postRuntime.queued.size, 0)
   assert.equal(Object.keys(second.requestedImages).length, 2)
   assert.equal(timers.size, 2)
-  component.beforeDestroy.call(second)
+  component.beforeUnmount.call(second)
   assert.equal(timers.size, 0)
 })
 
@@ -312,7 +306,7 @@ test('viewer restores background accessibility, focus, listeners and stylesheet 
   assert.equal(script.getAttribute('inert'), null)
   assert.equal(listeners.size, 2)
   assert.equal(classes.size, 1)
-  component.beforeDestroy.call(state)
+  component.beforeUnmount.call(state)
   assert.equal(background.getAttribute('inert'), null)
   assert.equal(background.getAttribute('aria-hidden'), null)
   assert.equal(existing.getAttribute('inert'), 'inert')

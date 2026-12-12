@@ -1,13 +1,11 @@
 import { Linter } from 'eslint'
+import tsParser from '@typescript-eslint/parser'
 import vuePlugin from 'eslint-plugin-vue'
 import * as vueParser from 'vue-eslint-parser'
 import { readFileSync } from 'fs'
 import { CheckRule } from '../types'
 
 const linter = new Linter()
-linter.defineParser('vue-eslint-parser', vueParser)
-linter.defineRule('vue/component-api-style', vuePlugin.rules['component-api-style'])
-linter.defineRule('vue/no-restricted-syntax', vuePlugin.rules['no-restricted-syntax'])
 
 export const vueScriptSetupRule: CheckRule = {
   name: 'vue-script-setup',
@@ -19,11 +17,11 @@ export const vueScriptSetupRule: CheckRule = {
           .verify(
             readFileSync(file.path, 'utf8'),
             {
-              parser: 'vue-eslint-parser',
-              parserOptions: {
-                parser: '@typescript-eslint/parser',
-                ecmaVersion: 2020,
-                sourceType: 'module',
+              files: ['**/*.vue'],
+              plugins: { vue: vuePlugin },
+              languageOptions: {
+                parser: vueParser,
+                parserOptions: { parser: tsParser },
               },
               rules: {
                 'vue/component-api-style': ['error', ['script-setup']],

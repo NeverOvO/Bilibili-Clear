@@ -1,4 +1,4 @@
-import VueLoaderPlugin from 'vue-loader/lib/plugin'
+import { VueLoaderPlugin } from 'vue-loader'
 import TerserPlugin from 'terser-webpack-plugin'
 import webpack, { Configuration } from 'webpack'
 import path from 'path'
@@ -29,6 +29,8 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
       extensions: ['.tsx', '.ts', '.js', '.vue', '.json'],
       alias: {
         '@': relativePath('src'),
+        // The registry consumes the same runtime from window.Vue. Templates compile at build time.
+        'vue$': '@vue/compat/dist/vue.runtime.esm-bundler.js',
         'fuse.js$': 'fuse.js/dist/fuse.basic.esm.min.js',
       },
     },
@@ -106,16 +108,11 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
         },
         {
           test: /\.vue$/,
-          use: [
-            { loader: relativePath('webpack/loaders/vue-style-imports.cjs') },
-            {
-              loader: 'vue-loader',
-              options: {
-                optimizeSSR: false,
-                hotReload: false,
-              },
-            },
-          ],
+          loader: 'vue-loader',
+          options: {
+            hotReload: false,
+            compilerOptions: { compatConfig: { MODE: 2 } },
+          },
           include: sourceRoots,
         },
       ],
@@ -128,6 +125,9 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
       }),
       new webpack.DefinePlugin({
         webpackGitInfo: JSON.stringify(gitInfo),
+        __VUE_OPTIONS_API__: true,
+        __VUE_PROD_DEVTOOLS__: false,
+        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
       }),
       new webpack.optimize.LimitChunkCountPlugin({
         maxChunks: 1,
@@ -135,7 +135,7 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
     ],
     cache: {
       type: 'filesystem',
-      version: 'inline-asset-buffer-v2',
+      version: 'vue3-compat-v1',
       buildDependencies: {
         config: [__filename],
       },

@@ -171,12 +171,12 @@
               :item="item"
               :progress="progressFor(item)"
               :selectable="selectionMode"
-              :selected="selectedBvids.includes(item.video.bvid)"
-              :queued="watchlaterAids.includes(item.video.aid)"
+              :selected="selectedIds.has(item.video.bvid)"
+              :queued="watchlaterAids.has(item.video.aid)"
               :selection-disabled="batchBusy"
               :pending="
                 Boolean(singleRequests[item.video.bvid]) ||
-                (addingBvids.includes(item.video.bvid) && !watchlaterAids.includes(item.video.aid))
+                (addingIds.has(item.video.bvid) && !watchlaterAids.has(item.video.aid))
               "
               :watchlater-error="watchlaterErrorFor(item)"
               @select-toggle="toggleSelected(item)"
@@ -373,6 +373,7 @@ const uniqueVideos = (items: FollowingItem[]) => {
 }
 
 export default {
+  compatConfig: { MODE: 3 },
   components: { VideoTile, PostDay, LotteryDialog },
   props: { active: { type: Boolean, default: true } },
   data() {
@@ -411,7 +412,7 @@ export default {
       watchlaterLoading: false,
       watchlaterError: '',
       watchlaterCount: null as number | null,
-      watchlaterAids: [] as number[],
+      watchlaterAids: new Set<number>(),
       lastWatchlaterSync: 0,
       selectionMode: false,
       selectedBvids: [] as string[],
@@ -444,6 +445,9 @@ export default {
     },
     posts(): FollowingItem[] {
       return this.items.filter((item: FollowingItem) => item.kind === 'post')
+    },
+    postsById(): Map<string, FollowingItem> {
+      return new Map(this.posts.map((item: FollowingItem) => [item.id, item]))
     },
     lotteryPosts(): FollowingItem[] {
       return this.posts.filter((item: FollowingItem) => Boolean(item.lottery))
@@ -492,9 +496,15 @@ export default {
     duplicatePostCount(): number {
       return this.filteredPosts.folded.reduce((total, group) => total + group.items.length - 1, 0)
     },
+    selectedIds(): Set<string> {
+      return new Set(this.selectedBvids)
+    },
+    addingIds(): Set<string> {
+      return new Set(this.addingBvids)
+    },
     selectedVideos(): FollowingItem[] {
       return this.videos.filter((item: FollowingItem) =>
-        this.selectedBvids.includes(item.video.bvid),
+        this.selectedIds.has(item.video.bvid),
       )
     },
     singleBusy(): boolean {
@@ -551,7 +561,7 @@ export default {
     window.addEventListener('pointercancel', this.onPointerUp, { passive: true })
     this.installObservers()
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     window.cancelAnimationFrame(this.postAnchorFrame)
     this.cancelPostBodies()
@@ -890,7 +900,7 @@ export default {
       this.postDetailQueue = []
       Object.keys(this.postDetailStates).forEach(id => {
         if (['queued', 'loading'].includes(this.postDetailStates[id])) {
-          this.$delete(this.postDetailStates, id)
+          delete this.postDetailStates[id]
         }
       })
     },
@@ -906,14 +916,11 @@ export default {
         return
       }
       // A filtered-out post may reveal a lottery only in its full detail response.
-      const candidates = requestedItem
-        ? [this.posts.find((item: FollowingItem) => item.id === requestedItem.id)].filter(Boolean)
-        : this.posts.filter(
-            (item: FollowingItem) =>
-              this.lotteryOnly || (visibleIds && visibleIds.includes(item.id)),
-          )
-      this.enqueuePostBodies(candidates, Boolean(requestedItem))
       const priority = new Set(requestedItem ? [requestedItem.id] : visibleIds || [])
+      const candidates = this.lotteryOnly && !requestedItem
+        ? this.posts
+        : Array.from(priority, id => this.postsById.get(id)).filter(Boolean)
+      this.enqueuePostBodies(candidates, Boolean(requestedItem))
       if (priority.size) {
         this.postDetailQueue = [
           ...this.postDetailQueue.filter((id: string) => priority.has(id)),
@@ -940,7 +947,7 @@ export default {
             continue
           }
         }
-        this.$set(this.postDetailStates, item.id, 'queued')
+        this.postDetailStates[item.id] = 'queued'
         this.postDetailQueue.push(item.id)
       }
     },
@@ -953,7 +960,7 @@ export default {
       this.detailPauseMessage = ''
       for (const item of this.posts as FollowingItem[]) {
         if (['failed', 'unavailable'].includes(this.postDetailStates[item.id])) {
-          this.$delete(this.postDetailStates, item.id)
+          delete this.postDetailStates[item.id]
         }
       }
       this.loadPostBodies(
@@ -991,14 +998,12 @@ export default {
             return
           }
           const [itemId] = this.postDetailQueue.splice(queueIndex, 1)
-          const item = this.posts.find((entry: FollowingItem) => entry.id === itemId) as
-            | FollowingItem
-            | undefined
+          const item = this.postsById.get(itemId)
           if (!item) {
-            this.$delete(this.postDetailStates, itemId)
+            delete this.postDetailStates[itemId]
             continue
           }
-          this.$set(this.postDetailStates, item.id, 'loading')
+          this.postDetailStates[item.id] = 'loading'
           try {
             const detail = await fetchFollowingPostDetail(
               item,
@@ -1025,11 +1030,8 @@ export default {
             }
             this.queuePostDetail(detail)
             this.detailFailureCount = 0
-            this.$set(
-              this.postDetailStates,
-              item.id,
-              detail.postContentStatus === 'unavailable' ? 'unavailable' : 'loaded',
-            )
+            this.postDetailStates[item.id] =
+              detail.postContentStatus === 'unavailable' ? 'unavailable' : 'loaded'
           } catch (error) {
             if (
               !this.disposed &&
@@ -1037,7 +1039,7 @@ export default {
               this.detailsRequest === controller
             ) {
               this.preservePostPosition()
-              this.$set(this.postDetailStates, item.id, 'failed')
+              this.postDetailStates[item.id] = 'failed'
               this.detailFailureCount++
               const stop =
                 error instanceof FollowingApiError &&
@@ -1068,7 +1070,7 @@ export default {
           // A paused peer request remains queued and can be resumed explicitly.
           Object.keys(this.postDetailStates).forEach(id => {
             if (this.postDetailStates[id] === 'loading') {
-              this.$set(this.postDetailStates, id, 'queued')
+              this.postDetailStates[id] = 'queued'
               if (!this.postDetailQueue.includes(id)) {
                 this.postDetailQueue.unshift(id)
               }
@@ -1085,7 +1087,7 @@ export default {
     },
     unfinishedVideos(items: FollowingItem[]) {
       return uniqueVideos(items).filter(
-        item => !this.progressFor(item)?.completed && !this.watchlaterAids.includes(item.video.aid),
+        item => !this.progressFor(item)?.completed && !this.watchlaterAids.has(item.video.aid),
       )
     },
     toggleSelectionMode() {
@@ -1093,10 +1095,10 @@ export default {
       this.selectedBvids = []
     },
     toggleSelected(item: FollowingItem) {
-      if (!this.selectionMode || this.batchBusy || this.watchlaterAids.includes(item.video.aid)) {
+      if (!this.selectionMode || this.batchBusy || this.watchlaterAids.has(item.video.aid)) {
         return
       }
-      this.selectedBvids = this.selectedBvids.includes(item.video.bvid)
+      this.selectedBvids = this.selectedIds.has(item.video.bvid)
         ? this.selectedBvids.filter(bvid => bvid !== item.video.bvid)
         : [...this.selectedBvids, item.video.bvid]
     },
@@ -1105,7 +1107,7 @@ export default {
     },
     watchlaterErrorFor(item: FollowingItem): string {
       const error = this.singleErrors[item.video.bvid]
-      return error && this.watchlaterAids.includes(item.video.aid) !== error.queued
+      return error && this.watchlaterAids.has(item.video.aid) !== error.queued
         ? error.message
         : ''
     },
@@ -1117,10 +1119,12 @@ export default {
     },
     markWatchlaterChange(aid: number, queued: boolean) {
       this.recentWatchlaterChanges.set(aid, { queued, expiresAt: Date.now() + 30000 })
-      if (this.watchlaterAids.includes(aid) !== queued) {
-        this.watchlaterAids = queued
-          ? [...this.watchlaterAids, aid]
-          : this.watchlaterAids.filter(value => value !== aid)
+      if (this.watchlaterAids.has(aid) !== queued) {
+        if (queued) {
+          this.watchlaterAids.add(aid)
+        } else {
+          this.watchlaterAids.delete(aid)
+        }
         if (this.watchlaterCount !== null) {
           this.watchlaterCount += queued ? 1 : -1
         }
@@ -1147,7 +1151,7 @@ export default {
         !video ||
         this.batchBusy ||
         this.singleRequests[video.bvid] ||
-        this.watchlaterAids.includes(video.aid) === queued ||
+        this.watchlaterAids.has(video.aid) === queued ||
         !this.active ||
         this.disposed
       ) {
@@ -1159,26 +1163,26 @@ export default {
       }
       const controller = new AbortController()
       const { accountId } = this
-      this.$set(this.singleRequests, video.bvid, controller)
-      this.$delete(this.singleErrors, video.bvid)
+      this.singleRequests[video.bvid] = controller
+      delete this.singleErrors[video.bvid]
       try {
         await setWatchlaterVideo(video.aid, queued, controller.signal, accountId)
         if (!this.disposed && !controller.signal.aborted && this.accountId === accountId) {
           this.markWatchlaterChange(video.aid, queued)
-          if (queued && this.selectedBvids.includes(video.bvid)) {
+          if (queued && this.selectedIds.has(video.bvid)) {
             this.selectedBvids = this.selectedBvids.filter(bvid => bvid !== video.bvid)
           }
         }
       } catch (error) {
         if (!this.disposed && !controller.signal.aborted && this.accountId === accountId) {
-          this.$set(this.singleErrors, video.bvid, {
+          this.singleErrors[video.bvid] = {
             queued,
             message: error instanceof Error ? error.message : '操作失败，请重试。',
-          })
+          }
         }
       } finally {
         if (this.singleRequests[video.bvid] === controller) {
-          this.$delete(this.singleRequests, video.bvid)
+          delete this.singleRequests[video.bvid]
         }
       }
     },
@@ -1234,10 +1238,11 @@ export default {
           return
         }
         const successful = new Set([...result.added, ...result.existing])
-        this.watchlaterAids = [...new Set([...this.watchlaterAids, ...successful])]
-        this.selectedBvids = this.selectedBvids.filter(
-          bvid => !videos.some(item => item.video.bvid === bvid && successful.has(item.video.aid)),
+        successful.forEach(aid => this.watchlaterAids.add(aid))
+        const completed = new Set(
+          videos.filter(item => successful.has(item.video.aid)).map(item => item.video.bvid),
         )
+        this.selectedBvids = this.selectedBvids.filter(bvid => !completed.has(bvid))
         this.batchMessage = `${result.cancelled ? '添加已停止。' : ''}已添加 ${
           result.added.length
         } 个，已在列表 ${result.existing.length} 个，失败 ${result.failed.length} 个。`
@@ -1284,7 +1289,7 @@ export default {
           return
         }
         this.watchlaterCount = result.count
-        this.watchlaterAids = result.aids
+        this.watchlaterAids = new Set(result.aids)
         this.lastWatchlaterSync = Date.now()
       } catch (error) {
         if (this.watchlaterRequest === controller && !controller.signal.aborted) {
@@ -1357,7 +1362,7 @@ export default {
       this.batchMessage = ''
       this.batchError = ''
       this.watchlaterCount = null
-      this.watchlaterAids = []
+      this.watchlaterAids.clear()
       this.lastWatchlaterSync = 0
       this.watchlaterError = ''
       this.scrollPositions = { video: 0, post: 0 }

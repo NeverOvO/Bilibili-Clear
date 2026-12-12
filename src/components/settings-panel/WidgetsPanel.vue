@@ -86,15 +86,16 @@
 </template>
 
 <script lang="ts">
+import { markRaw, shallowReactive } from 'vue'
 import { Widget } from '@/components/widget'
 import { childListSubtree } from '@/core/observer'
 import { matchUrlPattern } from '@/core/utils'
 import ClearActionIcon from '@/ui/clear/ClearActionIcon.vue'
 import { registerAndGetData } from '../../plugins/data'
 import { WidgetsPlugin } from '.'
-import { getPopupOwner } from './popup-owner'
+import { getPopupOwner } from '@/ui/popup-owner'
 
-const allWidgets: Widget[] = []
+const allWidgets = shallowReactive<Widget[]>([])
 const conditionTimeout = 8000
 interface WidgetCheck {
   widget: Widget
@@ -130,7 +131,8 @@ export default Vue.extend({
       registrationFailed: false,
       renderedTileCount: 0,
       tileObserver: null as MutationObserver | null,
-      checks: new Map<string, WidgetCheck>(),
+      // A completed request must compare equal to the exact token that started it.
+      checks: markRaw(new Map<string, WidgetCheck>()),
       refreshQueued: false,
       disposed: false,
     }
@@ -141,8 +143,11 @@ export default Vue.extend({
     },
   },
   watch: {
-    allWidgets() {
-      this.queueRefresh()
+    allWidgets: {
+      deep: 1,
+      handler() {
+        this.queueRefresh()
+      },
     },
     active(value: boolean) {
       if (value) {
@@ -161,7 +166,7 @@ export default Vue.extend({
     const [observer] = childListSubtree(grid, () => this.updateTileCount())
     this.tileObserver = observer
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     this.tileObserver?.disconnect()
     this.cancelChecks()
@@ -235,7 +240,9 @@ export default Vue.extend({
         .map(widget => this.checks.get(widget.name))
         .filter(check => check !== undefined)
       // Updating this keyed list keeps existing widget components mounted during partial retries.
-      this.widgets = current.filter(check => check.state === 'available').map(check => check.widget)
+      this.widgets = markRaw(
+        current.filter(check => check.state === 'available').map(check => check.widget),
+      )
       this.pendingWidgets = current.filter(check => check.state === 'pending').length
       this.failedWidgets = current.filter(check => check.state === 'failed').length
     },

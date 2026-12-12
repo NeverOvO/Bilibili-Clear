@@ -2,7 +2,7 @@
 
 Bilibili Clear 是基于 Bilibili Evolved 开发的桌面端油猴脚本, 贡献代码前应具备的相关能力有:
 - 了解最基础的油猴脚本的开发流程, 包括理解 [UserScript Header 和 GM API](https://www.tampermonkey.net/documentation.php?locale=en).
-- 熟悉 Web 前端技术, 编写逻辑时使用 [TypeScript](https://www.typescriptlang.org/), 编写样式时使用 [Scss](https://sass-lang.com/), 创建 UI 时使用 [Vue 2](https://v2.cn.vuejs.org/).
+- 熟悉 Web 前端技术, 编写逻辑时使用 [TypeScript](https://www.typescriptlang.org/), 编写样式时使用 [Scss](https://sass-lang.com/), 新增 UI 时使用 [Vue 3](https://cn.vuejs.org/) 和 `<script setup>`.
 - 新增的代码能够通过 [ESLint](https://eslint.org/) 和 [TypeScript](https://www.typescriptlang.org/) 检查.
 
 ## 功能范围与限制
@@ -27,7 +27,7 @@ Bilibili Clear 是基于 Bilibili Evolved 开发的桌面端油猴脚本, 贡献
 
 ## 搭建开发环境
 
-- 需要安装 [Node.js](https://nodejs.org/en/download/) (>= 22.0), [Visual Studio Code](https://code.visualstudio.com/) 和 [pnpm](https://pnpm.io/installation) (使用 packageManager 指定版本).
+- 推荐安装 [Node.js](https://nodejs.org/en/download/) 24 LTS (使用 22.x 时需要 22.13 或更新版本), [Visual Studio Code](https://code.visualstudio.com/) 和 [pnpm](https://pnpm.io/installation) (使用 packageManager 指定版本).
 - 将项目 Fork 至自己账户后, 克隆至本地
 - 分支视情况切换或新建, 均以本仓库 `master` 为基础创建开发分支, PR 提交到 `master`.
 - 安装依赖:
@@ -225,7 +225,7 @@ pnpm tsx dev-tools/dev-server/command.ts stop-debug component style/hide/banner
 ### 全局
 全局变量, 无需 `import` 就可以直接使用. (Tampermonkey API 这里不再列出了, 可根据代码提示使用)
 
-- `Vue`: Vue 2 提供的主要对象. 不再推荐使用. 如果需要以选项式方式定义 Vue 组件, 请使用 `defineComponent` 而非 `Vue.extend` 或 `new Vue`.
+- `Vue` 全局对象由 Vue 3 兼容构建提供, 供旧扩展使用. 新代码从 `vue` 导入 API, 独立视图通过 `mountVueApp` 挂载, 关闭时调用返回的 `unmount()`.
 - `lodash`: 包含所有 Lodash 库提供的方法
 - `dq` / `dqa`: `document.querySelector` 和 `document.querySelectorAll` 的简写, `dqa` 会返回真实数组
 > 在 `bwp-video` 出现后, 这两个查询函数还会自动将对 `video` 的查询扩展到 `bwp-video`
@@ -321,7 +321,7 @@ pnpm run check-pr-files
 ```
 
 类型检查:
-> 项目有[计划](https://github.com/the1812/Bilibili-Evolved/discussions/3939)从 Vue 2 迁移到 Vue 3, 因此虽然我们[启用](https://github.com/the1812/Bilibili-Evolved/pull/4337)了 Volar 对 *.vue 文件进行类型检查, 却未完全修复 Volar 报告的类型错误. 因此，开发时你可能看到 VSCode 出现类型报错, 但是 `pnpm run type` 通过, 这是正常现象.
+> 项目分阶段迁移到 Vue 3. 主程序通过 Webpack 将 `vue` 指向 `@vue/compat`, 独立扩展复用宿主提供的 Vue. 保持 `vue`、`@vue/compat` 和 `@vue/compiler-sfc` 版本一致. 旧组件和模板编译器暂用兼容模式 2, 极简首页组件采用运行时模式 3. 迁移一个目录时, 同步更新组件的 `compatConfig` 和 ESLint 10 的 `eslint.config.mjs` 中的 `migrated` 范围. 清理旧模板语法后再统一切换编译模式.
 
 ```powershell
 pnpm run type

@@ -2,7 +2,7 @@ import { defineComponentMetadata } from '@/components/define'
 import { feedsUrls } from '@/core/utils/urls'
 import { forEachFeedsCard } from '@/components/feeds/api'
 import { urlChange } from '@/core/observer'
-import { getUID } from '@/core/utils'
+import { getUID, mountVueApp } from '@/core/utils'
 import WatchlaterButton from './WatchlaterButton.vue'
 
 const feedPgcCardSelector = 'a.bili-dyn-card-pgc'
@@ -20,9 +20,7 @@ const entry = async () => {
           if (videoCard.querySelector('.bili-dyn-card-pgc__mark')) {
             return
           }
-          const vm = new (Vue.extend(WatchlaterButton))()
-          vm.$mount()
-          const button = vm.$el
+          const button = mountVueApp(WatchlaterButton).instance.$el
           videoCard.querySelector(feedPgcCardCoverSelector)?.appendChild(button)
         }
       },

@@ -379,10 +379,17 @@ const componentHarness = () => {
       },
     },
     '@/core/utils': {
-      mountVueComponent: () => {
+      mountVueApp: () => {
         created++
         h.root.classList.add('clear-following-active')
-        return { $el: new ElementStub(), $destroy: () => destroyed++ }
+        const element = new ElementStub()
+        return {
+          instance: { $el: element },
+          unmount: () => {
+            element.remove()
+            destroyed++
+          },
+        }
       },
     },
     '@/client/clear-home-bootstrap': {

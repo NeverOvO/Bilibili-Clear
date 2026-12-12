@@ -343,12 +343,6 @@ const feedEnvironment = () => {
   for (const [name, getter] of Object.entries(component.computed)) {
     Object.defineProperty(view, name, { get: () => (getter as () => unknown).call(view) })
   }
-  view.$set = (target, key, value) => {
-    target[key] = value
-  }
-  view.$delete = (target, key) => {
-    delete target[key]
-  }
   view.$nextTick = () => undefined
   return {
     view,

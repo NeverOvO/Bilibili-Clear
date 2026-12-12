@@ -9,6 +9,8 @@
 </template>
 
 <script lang="ts">
+import { registerPopupOwner, unregisterPopupOwner } from './popup-owner'
+
 export default Vue.extend({
   name: 'VPopup',
   model: {
@@ -90,6 +92,7 @@ export default Vue.extend({
   },
   mounted() {
     const element = this.$el as HTMLElement
+    registerPopupOwner(element, this)
     if (this.open) {
       this.setAutoClose()
     }
@@ -108,7 +111,8 @@ export default Vue.extend({
       })
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
+    unregisterPopupOwner(this.$el, this)
     this.removeAutoClose()
   },
   methods: {

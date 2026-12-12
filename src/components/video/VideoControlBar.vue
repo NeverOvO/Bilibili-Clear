@@ -19,19 +19,11 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
 import { VIcon } from '@/ui'
+import type { VideoControlBarItem } from './video-control-bar'
 
-export default Vue.extend({
-  components: {
-    VIcon,
-  },
-  data() {
-    return {
-      items: [],
-    }
-  },
-})
+defineProps<{ items: VideoControlBarItem[] }>()
 </script>
 <style lang="scss">
 @import 'common';

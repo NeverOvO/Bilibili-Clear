@@ -1,4 +1,4 @@
-import { mountVueComponent } from '@/core/utils'
+import { mountVueApp } from '@/core/utils'
 import { LoadingMode } from '@/core/loading-mode'
 import { TextColor } from '@/core/text-color'
 import { CdnTypes } from '@/core/cdn-types'
@@ -89,7 +89,7 @@ const entry: ComponentEntry<Options> = async ({ metadata }) => {
   )
   requestIdleCallback(async () => {
     const Container = await import('./SettingsContainer.vue')
-    const instance = mountVueComponent(Container)
+    const { instance } = mountVueApp(Container)
     document.body.insertAdjacentElement('beforeend', instance.$el)
   })
 }

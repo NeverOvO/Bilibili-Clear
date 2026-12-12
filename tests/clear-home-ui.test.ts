@@ -210,7 +210,7 @@ test('corrupt search history becomes an empty list and malformed entries are exc
 })
 
 test('nested wrapper roots resolve the real VPopup owner before Escape is consumed', () => {
-  const module = load('src/components/settings-panel/popup-owner.ts', {})
+  const module = load('src/ui/popup-owner.ts', {})
   const element = {} as any
   const popup = { $el: element, $options: { name: 'VPopup' }, $children: [] }
   // eslint-disable-next-line no-underscore-dangle
@@ -219,6 +219,12 @@ test('nested wrapper roots resolve the real VPopup owner before Escape is consum
     $options: { name: 'Widget' },
     $children: [{ $el: element, $options: { name: 'Wrapper' }, $children: [popup] }],
   }
+  assert.equal(module.getPopupOwner(element), popup)
+  const current = { trigger: {}, $emit() {} }
+  module.registerPopupOwner(element, current)
+  module.unregisterPopupOwner(element, popup)
+  assert.equal(module.getPopupOwner(element), current)
+  module.unregisterPopupOwner(element, current)
   assert.equal(module.getPopupOwner(element), popup)
   assert.equal(module.getPopupOwner({}), null)
 })
@@ -233,7 +239,8 @@ test('widget grid counts multiple entry providers without counting their option 
       '@/ui/clear/ClearActionIcon.vue': {},
       '../../plugins/data': {},
       '.': {},
-      './popup-owner': {},
+      '@/ui/popup-owner': {},
+      vue: { shallowReactive: (items: unknown) => items },
     },
     { Vue: { extend: (value: unknown) => value } },
   ).default

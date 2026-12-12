@@ -1,4 +1,4 @@
-import { Component, VueConstructor } from 'vue'
+import type { CompatVue, Component } from 'vue'
 
 export type Executable<ReturnType = void> = () => ReturnType | Promise<ReturnType>
 export type ExecutableWithParameter<Parameters extends any[] = never[], ReturnType = void> = (
@@ -7,11 +7,8 @@ export type ExecutableWithParameter<Parameters extends any[] = never[], ReturnTy
 
 export type TestPattern = (string | RegExp)[]
 export type ArrayContent<T> = T extends Array<infer R> ? R : T
-export type VueModule =
-  | Component
-  | { default: Component }
-  | VueConstructor
-  | { default: VueConstructor }
+export type VueComponent = Component | CompatVue
+export type VueModule = VueComponent | { default: VueComponent }
 
 type DescriptionInput = string | Executable<string>
 export type I18nDescription =

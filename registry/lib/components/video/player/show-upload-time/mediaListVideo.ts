@@ -1,4 +1,3 @@
-import Vue from 'vue'
 import { ComponentMetadata } from '@/components/types'
 import { getFormatStr, Video } from './video'
 import { getVue2Data, matchUrlPattern } from '@/core/utils'

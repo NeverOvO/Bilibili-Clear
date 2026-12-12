@@ -1,4 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
+import { mountVueApp } from '@/core/utils'
 import MachineTranslator from '@/components/i18n/machine-translator/MachineTranslator.vue'
 
 const entry = async () => {
@@ -11,11 +12,9 @@ const entry = async () => {
       if (textElement.nextElementSibling?.classList.contains('translate-container')) {
         return
       }
-      const translator = new MachineTranslator({
-        propsData: {
-          text: textElement.innerText,
-        },
-      }).$mount()
+      const { instance: translator } = mountVueApp(MachineTranslator, {
+        text: textElement.innerText,
+      })
       textElement.insertAdjacentElement('afterend', translator.$el)
     })
   }

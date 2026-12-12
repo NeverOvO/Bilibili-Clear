@@ -2,7 +2,7 @@ import { forEachFeedsCard } from '@/components/feeds/api'
 import { ComponentEntry } from '@/components/types'
 import { childListSubtree, urlChange } from '@/core/observer'
 import { select } from '@/core/spin-query'
-import { getVue2Data, playerReady } from '@/core/utils'
+import { getVue2Data, mountVueApp, playerReady } from '@/core/utils'
 import {
   feedsUrls,
   matchCurrentPage,
@@ -19,16 +19,8 @@ function hasSnapshotButton(card: Element) {
 }
 
 function createButton(vid: number | string, cid: number, title: string, position: string) {
-  const vm = new (Vue.extend(ViewButton))({
-    propsData: {
-      vid,
-      cid,
-      title,
-      position,
-    },
-  })
-  vm.$mount()
-  return vm.$el
+  const { instance } = mountVueApp(ViewButton, { vid, cid, title, position })
+  return instance.$el
 }
 
 function parseBvidFromUrl(url: string) {

@@ -46,7 +46,8 @@
       v-show="widgetsOpened"
       id="bilibili-clear-widgets-dialog"
       ref="widgetsPanelPopup"
-      v-model="widgetsOpened"
+      :open="widgetsOpened"
+      @popup-change="widgetsOpened = $event"
       class="widgets-panel-popup clear-panel-dialog"
       role="dialog"
       aria-modal="true"
@@ -61,7 +62,8 @@
       v-show="settingsOpened"
       id="bilibili-clear-settings-dialog"
       ref="settingsPanelPopup"
-      v-model="settingsOpened"
+      :open="settingsOpened"
+      @popup-change="settingsOpened = $event"
       class="settings-panel-popup clear-panel-dialog"
       role="dialog"
       aria-modal="true"
@@ -76,9 +78,10 @@
 </template>
 
 <script lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { VPopup } from '@/ui'
 import ClearActionIcon from '@/ui/clear/ClearActionIcon.vue'
-import { getPopupOwner } from './popup-owner'
+import { getPopupOwner } from '@/ui/popup-owner'
 
 type PanelName = 'settings' | 'widgets'
 const focusableSelector =
@@ -89,8 +92,8 @@ export default {
   components: {
     VPopup,
     ClearActionIcon,
-    SettingsPanel: () => import('./SettingsPanel.vue').then(m => m.default),
-    WidgetsPanel: () => import('./WidgetsPanel.vue').then(m => m.default),
+    SettingsPanel: defineAsyncComponent(() => import('./SettingsPanel.vue')),
+    WidgetsPanel: defineAsyncComponent(() => import('./WidgetsPanel.vue')),
   },
   data() {
     return {
@@ -147,7 +150,7 @@ export default {
     document.addEventListener('keydown', this.handleKeydown)
     document.addEventListener('focusin', this.handleFocus)
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('keydown', this.handleKeydown)
     document.removeEventListener('focusin', this.handleFocus)
     document.body.classList.remove('bilibili-clear-dialog-open')

@@ -53,6 +53,7 @@ const refreshInterval = 60_000
 const minimumInterval = 10_000
 
 export default defineComponent({
+  compatConfig: { MODE: 3 },
   components: { LaunchBar },
   props: { active: { type: Boolean, default: true } },
   data() {
@@ -103,7 +104,7 @@ export default defineComponent({
     window.addEventListener('focus', this.refreshMessages)
     this.syncActivity()
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     this.pauseRefresh()
     document.removeEventListener('visibilitychange', this.syncActivity)

@@ -1,5 +1,6 @@
+import { shallowReactive } from 'vue'
 import { videoChange } from '@/core/observer'
-import { matchUrlPattern } from '@/core/utils'
+import { matchUrlPattern, mountVueApp } from '@/core/utils'
 import { playerUrls } from '@/core/utils/urls'
 
 export interface VideoControlBarItem {
@@ -10,49 +11,64 @@ export interface VideoControlBarItem {
   action: (event: MouseEvent) => void | Promise<void>
 }
 const controlBarClass = '.be-video-control-bar-extend'
-type ControlBarComponent = { items: VideoControlBarItem[] }
-let controlBarInstance: Promise<unknown> | null = null
+const items = shallowReactive<VideoControlBarItem[]>([])
+let view: ReturnType<typeof mountVueApp> | undefined
+let generation = 0
 
-const initControlBar = lodash.once(() => {
-  if (!playerUrls.some(url => matchUrlPattern(url))) {
-    return Promise.resolve<unknown>(null)
+// Keep one component when the site replaces the player, so registered actions survive navigation.
+const attachControlBar = async () => {
+  if (!items.length) {
+    return
   }
-  return new Promise<unknown>(resolve => {
-    videoChange(async () => {
-      const { playerAgent } = await import('@/components/video/player-agent')
-      const time = await playerAgent.query.control.buttons.time()
-      const VideoControlBar = await import('./VideoControlBar.vue').then(m => m.default)
-      if (time === null || time.parentElement?.querySelector(controlBarClass) !== null) {
-        return
-      }
-      const instance = new VideoControlBar().$mount()
-      time.insertAdjacentElement('afterend', instance.$el)
-      resolve(instance)
+  const current = ++generation
+  const [{ playerAgent }, component] = await Promise.all([
+    import('@/components/video/player-agent'),
+    import('./VideoControlBar.vue'),
+  ])
+  const time = await playerAgent.query.control.buttons.time()
+  if (current !== generation || !time?.isConnected || !time.parentElement) {
+    return
+  }
+  if (time.parentElement.querySelector(controlBarClass)) {
+    return
+  }
+  view ??= mountVueApp(component, { items })
+  time.insertAdjacentElement('afterend', view.instance.$el)
+}
+
+const initControlBar = lodash.once(async () => {
+  let initialMount: Promise<void> | undefined
+  await videoChange(() => {
+    initialMount = attachControlBar().catch(error => {
+      console.error('[Bilibili Clear] 视频控制栏挂载失败', error)
     })
   })
+  await initialMount
 })
+
 /** 向视频控制栏添加按钮 */
 export const addControlBarButton = async (button: VideoControlBarItem) => {
-  if (!controlBarInstance) {
-    controlBarInstance = initControlBar()
-  }
-  const created = (await controlBarInstance) as ControlBarComponent
-  if (!created || created.items.some(item => item.name === button.name)) {
+  if (!playerUrls.some(url => matchUrlPattern(url))) {
     return
   }
-  created.items.push(button)
+  if (!items.some(item => item.name === button.name)) {
+    items.push(button)
+  }
+  await initControlBar()
+  if (!view?.instance.$el.isConnected) {
+    await attachControlBar()
+  }
 }
+
 /** 从视频控制栏移除按钮 */
 export const removeControlBarButton = async (name: string) => {
-  if (!controlBarInstance) {
-    return
-  }
-  const created = (await controlBarInstance) as ControlBarComponent
-  if (!created) {
-    return
-  }
-  const index = created.items.findIndex(item => item.name === name)
+  const index = items.findIndex(item => item.name === name)
   if (index !== -1) {
-    created.items.splice(index, 1)
+    items.splice(index, 1)
+    if (!items.length) {
+      generation++
+      view?.unmount()
+      view = undefined
+    }
   }
 }

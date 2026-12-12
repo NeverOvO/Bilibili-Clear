@@ -298,6 +298,8 @@ const thumbnailUrl = (url: string, width: number, ratio: number) => {
 }
 
 export default {
+  compatConfig: { MODE: 3 },
+  emits: ['open-lottery', 'load-detail', 'layout-ready', 'before-layout'],
   components: { PostImageViewer },
   props: {
     group: { type: Object as PropType<PostGroup>, required: true },
@@ -437,7 +439,7 @@ export default {
       this.resumeObservers()
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const runtime = this.postRuntime as PostRuntime
     runtime.disposed = true
     this.pauseObservers()
@@ -612,7 +614,7 @@ export default {
       runtime.dirtyBodies.clear()
       for (const { body, clipped, buttons } of measurements) {
         if (this.clippedBodies[body.dataset.bodyId] !== clipped) {
-          this.$set(this.clippedBodies, body.dataset.bodyId, clipped)
+          this.clippedBodies[body.dataset.bodyId] = clipped
         }
         for (const { button, hidden } of buttons) {
           if (button.tabIndex !== (hidden ? -1 : 0)) {
@@ -675,16 +677,12 @@ export default {
               release()
             }
             timer = window.setTimeout(() => {
-              this.$set(this.failedImages, url, true)
-              this.$delete(this.requestedImages, url)
+              this.failedImages[url] = true
+              delete this.requestedImages[url]
               finish()
             }, 15000)
             runtime.pending.set(url, finish)
-            this.$set(
-              this.requestedImages,
-              url,
-              thumbnailUrl(url, width, this.imageAspect(item, url)),
-            )
+            this.requestedImages[url] = thumbnailUrl(url, width, this.imageAspect(item, url))
             runtime.imageObserver?.unobserve(target)
             runtime.visibleImages.delete(target)
           },
@@ -772,20 +770,20 @@ export default {
       ) {
         const size = { width: image.naturalWidth, height: image.naturalHeight }
         this.$emit('before-layout')
-        this.$set(this.imageSizes, url, size)
+        this.imageSizes[url] = size
         naturalSizes.set(url, size)
         if (naturalSizes.size > 800) {
           naturalSizes.delete(naturalSizes.keys().next().value)
         }
       }
-      this.$set(this.loadedImages, url, true)
-      this.$delete(this.failedImages, url)
+      this.loadedImages[url] = true
+      delete this.failedImages[url]
     },
     onImageFailed(url: string) {
       const runtime = this.postRuntime as PostRuntime
       runtime.pending.get(url)?.()
       if (!runtime.disposed) {
-        this.$set(this.failedImages, url, true)
+        this.failedImages[url] = true
       }
     },
     iso(timestamp: number) {

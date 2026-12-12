@@ -51,27 +51,32 @@ export default Vue.extend({
     return {
       open: false,
       closeListeners: [],
+      closing: null as Promise<void> | null,
     }
   },
   methods: {
     close() {
-      return new Promise<void>(resolve => {
+      if (this.closing) {
+        return this.closing
+      }
+      this.closing = new Promise<void>(resolve => {
         const element = this.$el as HTMLElement
-        const listeners: (() => void)[] = this.closeListeners
-        listeners.push(() => {
-          this.$emit('close')
-          resolve()
-        })
-        const handler = (e: TransitionEvent) => {
-          if (e.target !== this.$el) {
+        const finish = (event?: TransitionEvent) => {
+          if (event && event.target !== element) {
             return
           }
-          element.removeEventListener('transitionend', handler)
-          listeners.forEach(it => it())
+          element.removeEventListener('transitionend', finish)
+          window.clearTimeout(timer)
+          this.$emit('close')
+          this.closeListeners.splice(0).forEach(listener => listener())
+          resolve()
         }
-        element.addEventListener('transitionend', handler)
+        // No transitionend when animations are disabled or the dialog is already hidden.
+        const timer = window.setTimeout(finish, 300)
+        element.addEventListener('transitionend', finish)
         this.open = false
       })
+      return this.closing
     },
   },
 })

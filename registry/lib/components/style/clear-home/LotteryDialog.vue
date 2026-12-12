@@ -67,6 +67,8 @@ type BackgroundState = { element: HTMLElement; inert: string | null; ariaHidden:
 const focusableSelector = 'a[href], button, input, textarea, select, iframe, [tabindex]'
 
 export default {
+  compatConfig: { MODE: 3 },
+  emits: ['close'],
   props: {
     item: { type: Object as PropType<FollowingItem>, required: true },
   },
@@ -107,7 +109,7 @@ export default {
         '--ch-line',
         '--ch-accent',
       ]) {
-        this.$set(this.theme, property, computed.getPropertyValue(property))
+        this.theme[property] = computed.getPropertyValue(property)
       }
     }
     this.styleElement = addStyle(lotteryStyle)
@@ -140,7 +142,7 @@ export default {
       this.load()
     })
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     this.releaseFrame?.()
     this.releaseFrame = null

@@ -1,9 +1,9 @@
-import Vue from 'vue'
 import { ComponentEntry } from '@/components/types'
 import { defineComponentMetadata } from '@/components/define'
 import { childListSubtree } from '@/core/observer'
 import { addComponentListener } from '@/core/settings'
 import { select } from '@/core/spin-query'
+import { mountVueApp, mountVueComponent } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
 import PreviewButton from './PreviewButton.vue'
 
@@ -34,12 +34,7 @@ const entry: ComponentEntry = async ({ metadata: { name }, settings }) => {
    * 初始化预览容器
    */
   async function initPreviewContainer() {
-    const VideoContainerModule = await import('./VideoContainer.vue')
-    const VideoContainer = VideoContainerModule.default
-
-    const ModalClass = Vue.extend(VideoContainer)
-    videoContainer = new ModalClass()
-    videoContainer.$mount()
+    videoContainer = mountVueComponent(await import('./VideoContainer.vue'))
     document.body.appendChild(videoContainer.$el)
   }
 
@@ -157,60 +152,54 @@ const entry: ComponentEntry = async ({ metadata: { name }, settings }) => {
     // #endregion
 
     // 创建 Vue 实例
-    const ComponentClass = Vue.extend(PreviewButton)
-    const instance = new ComponentClass({
-      propsData: {
-        btnClass: className,
-        btnOnClickCallback: (e: MouseEvent) => {
-          e.preventDefault()
+    const { instance } = mountVueApp<{ enlarged: boolean }>(PreviewButton, {
+      btnClass: className,
+      btnOnClickCallback: (e: MouseEvent) => {
+        e.preventDefault()
 
-          if (!videoContainer) {
-            return
-          }
+        if (!videoContainer) {
+          return
+        }
 
-          const movingDom = instance.$el.parentElement.closest(
-            '.bili-video-card__image--wrap,.pic-box',
-          )
+        const movingDom = instance.$el.parentElement.closest(
+          '.bili-video-card__image--wrap,.pic-box',
+        )
 
-          // 监听弹窗状态变化事件
-          if (!popupChangeHandler) {
-            popupChangeHandler = (show: boolean) => {
-              // 切换按钮图标
-              toggleButtonIcon(show, instance)
+        // 监听弹窗状态变化事件
+        if (!popupChangeHandler) {
+          popupChangeHandler = (show: boolean) => {
+            // 切换按钮图标
+            toggleButtonIcon(show, instance)
 
-              // 切换鼠标移出事件监听
-              toggleMouseExitHandler(show, movingDom)
+            // 切换鼠标移出事件监听
+            toggleMouseExitHandler(show, movingDom)
 
-              // 切换视频控件显示
-              toggleVideoControls(movingDom, show)
+            // 切换视频控件显示
+            toggleVideoControls(movingDom, show)
 
-              // 切换预览时长限制
-              updatePreviewTimeLimit(movingDom)
+            // 切换预览时长限制
+            updatePreviewTimeLimit(movingDom)
 
-              if (!show) {
-                activeMovingDom = null
-                videoContainer.$off('popup-change', popupChangeHandler)
-              }
+            if (!show) {
+              activeMovingDom = null
+              videoContainer.$off('popup-change', popupChangeHandler)
             }
           }
+        }
 
-          // 根据当前状态切换预览
-          if (instance.enlarged) {
-            videoContainer.closePopup()
-          } else {
-            activeMovingDom = movingDom
-            updatePopupSize(movingDom)
+        // 根据当前状态切换预览
+        if (instance.enlarged) {
+          videoContainer.closePopup()
+        } else {
+          activeMovingDom = movingDom
+          updatePopupSize(movingDom)
 
-            videoContainer.$off('popup-change', popupChangeHandler)
-            videoContainer.$on('popup-change', popupChangeHandler)
-            videoContainer.openPopup(movingDom)
-          }
-        },
+          videoContainer.$off('popup-change', popupChangeHandler)
+          videoContainer.$on('popup-change', popupChangeHandler)
+          videoContainer.openPopup(movingDom)
+        }
       },
-    }) as Vue & { enlarged: boolean }
-
-    instance.$mount()
-
+    })
     return instance.$el as HTMLElement
   }
 

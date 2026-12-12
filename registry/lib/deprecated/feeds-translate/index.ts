@@ -1,4 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
+import { mountVueApp } from '@/core/utils'
 import { FeedsCard } from '@/components/feeds/api'
 import { feedsUrls } from '@/core/utils/urls'
 
@@ -17,11 +18,7 @@ const entry = async () => {
       return
     }
     const cardContent = card.element.querySelector('.card-content') as HTMLElement
-    const translator = new MachineTranslator({
-      propsData: {
-        text,
-      },
-    }).$mount()
+    const { instance: translator } = mountVueApp(MachineTranslator, { text })
     cardContent.insertAdjacentElement('beforeend', translator.$el)
   }
   forEachFeedsCard({

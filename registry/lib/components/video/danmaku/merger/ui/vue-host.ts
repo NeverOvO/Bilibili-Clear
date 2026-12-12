@@ -1,5 +1,4 @@
 /** Vue 弹窗宿主：挂载搜索 / 管理 / 预览弹窗与角标，由 runtime 注入引擎与 API */
-import Vue from 'vue'
 import { mountVueComponent } from '@/core/utils'
 import { dmWarn } from '../danmaku/log'
 import {

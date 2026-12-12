@@ -3,7 +3,7 @@ import { contentLoaded } from '@/core/life-cycle'
 import { childList, urlChange } from '@/core/observer'
 import { getComponentSettings, isComponentEnabled } from '@/core/settings'
 import { addStyle } from '@/core/style'
-import { mountVueComponent } from '@/core/utils'
+import { mountVueApp } from '@/core/utils'
 import {
   finishClearHomeBootstrap,
   isClearHomeBootstrapBypassed,
@@ -16,7 +16,7 @@ import { startHomeSnapshotExclusions } from './snapshot-exclusions'
 
 let generation = 0
 let routeController: AbortController | undefined
-let view: ReturnType<typeof mountVueComponent> | undefined
+let view: ReturnType<typeof mountVueApp> | undefined
 let mounting: Promise<void> | undefined
 let stopSnapshotExclusions: (() => void) | undefined
 const earlyStyles = new Map<string, HTMLStyleElement>()
@@ -26,8 +26,7 @@ const isHome = () =>
 const removeView = () => {
   stopSnapshotExclusions?.()
   stopSnapshotExclusions = undefined
-  view?.$destroy()
-  view?.$el.remove()
+  view?.unmount()
   view = undefined
   document.documentElement.classList.remove('clear-following-active', 'clear-shorts-active')
 }
@@ -124,12 +123,13 @@ const mountHome = (current: number, signal: AbortSignal): Promise<void> => {
       return
     }
     recordHomeStartup('首页界面与样式加载完成')
-    view = mountVueComponent(module)
-    body.appendChild(view.$el)
-    stopSnapshotExclusions = startHomeSnapshotExclusions(view.$el)
+    view = mountVueApp(module)
+    const element = view.instance.$el as HTMLElement
+    body.appendChild(element)
+    stopSnapshotExclusions = startHomeSnapshotExclusions(element)
     recordHomeStartup(
       '首页视图已挂载',
-      `节点已连接=${view.$el.isConnected}；极简标记=${document.documentElement.classList.contains(
+      `节点已连接=${element.isConnected}；极简标记=${document.documentElement.classList.contains(
         'clear-following-active',
       )}`,
     )

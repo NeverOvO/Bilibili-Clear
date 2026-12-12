@@ -101,6 +101,8 @@ import imageViewerStyle from './post-image-viewer.scss'
 type BackgroundState = { element: HTMLElement; inert: string | null; ariaHidden: string | null }
 
 export default {
+  compatConfig: { MODE: 3 },
+  emits: ['close'],
   props: {
     images: { type: Array as PropType<string[]>, required: true },
     initialIndex: { type: Number, default: 0 },
@@ -151,7 +153,7 @@ export default {
     document.addEventListener('focusin', this.onFocusIn)
     this.$nextTick(this.focusClose)
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true
     document.removeEventListener('keydown', this.onKeydown, true)
     document.removeEventListener('focusin', this.onFocusIn)

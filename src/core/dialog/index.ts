@@ -1,4 +1,5 @@
 import { Executable, VueModule } from '../common-types'
+import { mountVueApp } from '../utils'
 import Dialog from './Dialog.vue'
 
 export interface DialogInputs {
@@ -10,32 +11,19 @@ export interface DialogInputs {
 }
 export interface DialogInstance extends Required<DialogInputs> {
   open: boolean
+  closing: Promise<void> | null
   close(): Promise<void>
   closeListeners: (() => void)[]
 }
 export const showDialog = (inputs: DialogInputs) => {
-  const { icon, title, zIndex, content, contentProps } = inputs
-  const dialogElement = new Dialog({
-    propsData: {
-      icon,
-      title,
-      zIndex,
-      content,
-      contentProps,
-    },
-    data: {
-      open: false,
-      closeListeners: [
-        () => {
-          dialogElement.$destroy()
-          dialogElement.$el.remove()
-        },
-      ],
-    },
-  }).$mount() as Vue & DialogInstance
+  const { instance: dialogElement, unmount } = mountVueApp<DialogInstance>(Dialog, { ...inputs })
+  dialogElement.closeListeners.push(unmount)
   document.body.appendChild(dialogElement.$el)
-  setTimeout(() => {
-    dialogElement.open = true
+  const openTimer = window.setTimeout(() => {
+    if (!dialogElement.closing) {
+      dialogElement.open = true
+    }
   })
+  dialogElement.closeListeners.push(() => window.clearTimeout(openTimer))
   return dialogElement
 }

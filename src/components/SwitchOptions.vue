@@ -17,11 +17,11 @@
         auto-destroy
       >
         <component
+          v-bind="mergedSwitchProps"
           :is="options.radio ? 'RadioButton' : 'CheckBox'"
           v-for="name of Object.keys(options.switches)"
           :key="name"
           :class="{ dim: isDim(name) }"
-          v-bind="mergedSwitchProps"
           :checked="componentOptions[`switch-${name}`]"
           @change="componentOptions[`switch-${name}`] = $event"
         >
@@ -32,11 +32,11 @@
     <template v-else>
       <div class="switch-options-grid">
         <component
+          v-bind="mergedSwitchProps"
           :is="options.radio ? 'RadioButton' : 'CheckBox'"
           v-for="name of Object.keys(options.switches)"
           :key="name"
           :class="{ dim: isDim(name) }"
-          v-bind="mergedSwitchProps"
           :checked="componentOptions[`switch-${name}`]"
           @change="componentOptions[`switch-${name}`] = $event"
         >

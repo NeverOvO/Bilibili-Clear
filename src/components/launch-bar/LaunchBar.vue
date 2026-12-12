@@ -47,10 +47,7 @@
           :action="a"
           :focused="a.key === activeActionKey"
           @delete-item="onDeleteItem(a.key)"
-          @action="
-            index === actions.length - 1 && onClearHistory()
-            onAction()
-          "
+          @action="onHistoryAction(index)"
         />
       </div>
       <div v-if="!isHistory" class="launch-bar-action-list">
@@ -355,13 +352,16 @@ const handleDeleteActive = async (event: KeyboardEvent) => {
   await onDeleteItem(action.key)
 }
 
-const onClearHistory = () => {
-  resetFocus()
-  getActions()
-}
-
 const onAction = () => {
   handleSelect()
+}
+
+const onHistoryAction = (index: number) => {
+  if (index === actions.value.length - 1) {
+    resetFocus()
+    getActions()
+  }
+  onAction()
 }
 
 onMounted(async () => {

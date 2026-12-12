@@ -44,23 +44,13 @@
             <TextBox v-model="newImage.url" :disabled="!addImagePopupOpen"></TextBox>
           </div>
           <div class="add-image-row buttons">
-            <VButton
-              :disabled="!addImagePopupOpen"
-              @click="
-                addImagePopupOpen = false
-                clearNewImage()
-              "
-            >
+            <VButton :disabled="!addImagePopupOpen" @click="closeAddImagePopup()">
               取消
             </VButton>
             <VButton
               :disabled="!newImage.url || !newImage.name"
               type="primary"
-              @click="
-                addImage(newImage)
-                addImagePopupOpen = false
-                clearNewImage()
-              "
+              @click="saveImage()"
             >
               确定
             </VButton>
@@ -80,13 +70,7 @@
         <VButton :disabled="!selectedImage.name" class="edit-image" @click="editImage()">
           编辑
         </VButton>
-        <VButton
-          :disabled="!selectedImage.name"
-          @click="
-            removeImage(selectedImage)
-            clearImage()
-          "
-        >
+        <VButton :disabled="!selectedImage.name" @click="removeSelectedImage()">
           删除
         </VButton>
       </div>
@@ -129,8 +113,14 @@ export default Vue.extend({
     }
   },
   methods: {
-    addImage,
-    removeImage,
+    saveImage() {
+      addImage(this.newImage)
+      this.closeAddImagePopup()
+    },
+    removeSelectedImage() {
+      removeImage(this.selectedImage)
+      this.clearImage()
+    },
     ok() {
       this.$emit('change', this.selectedImage)
       this.popupOpen = false
@@ -149,7 +139,8 @@ export default Vue.extend({
     clearImage() {
       this.selectedImage = getEmptyImage()
     },
-    clearNewImage() {
+    closeAddImagePopup() {
+      this.addImagePopupOpen = false
       this.newImage = getEmptyImage()
     },
     editImage() {

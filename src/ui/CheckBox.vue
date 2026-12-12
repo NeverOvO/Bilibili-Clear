@@ -1,11 +1,11 @@
 <template>
   <VButton
+    v-bind="$attrs"
     class="be-check-box"
     :class="{ checked, 'left-icon': iconPosition === 'left' }"
-    role="checkbox"
+    :role="$attrs.role || 'checkbox'"
     :aria-checked="checked"
     type="transparent"
-    v-bind="$attrs"
     @click="$emit('change', !checked)"
   >
     <div class="text-container">

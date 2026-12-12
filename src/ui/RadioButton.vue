@@ -1,8 +1,8 @@
 <template>
   <CheckBox
+    v-bind="$attrs"
     class="be-radio-button"
     role="radio"
-    v-bind="$attrs"
     :checked="checked"
     :checked-icon="checkedIcon"
     :not-checked-icon="notCheckedIcon"

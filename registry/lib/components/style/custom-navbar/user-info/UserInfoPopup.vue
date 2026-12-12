@@ -83,7 +83,7 @@
           :href="'https://space.bilibili.com/' + userInfo.mid + '/fans/follow'"
           target="_blank"
         >
-          <div class="stats-number">{{ stat.following | count }}</div>
+          <div class="stats-number">{{ formatCount(stat.following) }}</div>
           关注
         </a>
         <a
@@ -91,7 +91,7 @@
           :href="'https://space.bilibili.com/' + userInfo.mid + '/fans/fans'"
           target="_blank"
         >
-          <div class="stats-number">{{ stat.follower | count }}</div>
+          <div class="stats-number">{{ formatCount(stat.follower) }}</div>
           粉丝
         </a>
         <a
@@ -99,7 +99,7 @@
           :href="'https://space.bilibili.com/' + userInfo.mid + '/dynamic'"
           target="_blank"
         >
-          <div class="stats-number">{{ stat.dynamic_count | count }}</div>
+          <div class="stats-number">{{ formatCount(stat.dynamic_count) }}</div>
           动态
         </a>
       </div>
@@ -166,9 +166,6 @@ type PrivilegeType = 1 | 2
 export default Vue.extend({
   components: {
     VIcon: coreApis.ui.VIcon,
-  },
-  filters: {
-    count: formatCount,
   },
   mixins: [popperMixin],
   data() {
@@ -248,6 +245,7 @@ export default Vue.extend({
     }
   },
   methods: {
+    formatCount,
     async privilegeReceive(type: PrivilegeType) {
       const typeMapping = {
         1: 'bCoin',

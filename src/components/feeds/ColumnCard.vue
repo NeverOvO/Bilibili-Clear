@@ -1,21 +1,23 @@
 <template>
-  <a class="column-card" target="_blank" :href="`https://www.bilibili.com/read/cv${data.cvID}`">
-    <div class="covers">
-      <DpiImage
-        v-for="cover of data.covers"
-        :key="cover"
-        class="cover"
-        :size="{ height: 120 }"
-        :src="cover"
-      ></DpiImage>
-    </div>
+  <div class="column-card">
+    <a class="article" target="_blank" :href="`https://www.bilibili.com/read/cv${data.cvID}`">
+      <div class="covers">
+        <DpiImage
+          v-for="cover of data.covers"
+          :key="cover"
+          class="cover"
+          :size="{ height: 120 }"
+          :src="cover"
+        ></DpiImage>
+      </div>
+      <h1 class="title" :title="data.title">{{ data.title }}</h1>
+      <div class="description" :title="data.description">{{ data.description }}</div>
+    </a>
     <a class="up" target="_blank" :href="`https://space.bilibili.com/${data.upID}`">
       <DpiImage class="face" :size="24" :src="data.upFaceUrl"></DpiImage>
       <div class="name">{{ data.upName }}</div>
     </a>
-    <h1 class="title" :title="data.title">{{ data.title }}</h1>
-    <div class="description" :title="data.description">{{ data.description }}</div>
-  </a>
+  </div>
 </template>
 
 <script lang="ts">
@@ -59,6 +61,10 @@ export default Vue.extend({
   body.dark & {
     background-color: #282828;
     color: #eee;
+  }
+  .article {
+    color: inherit;
+    display: block;
   }
   .covers {
     position: relative;

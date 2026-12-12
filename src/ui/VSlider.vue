@@ -13,11 +13,11 @@
       </slot>
     </div>
     <MiniToast
+      v-bind="{ hideOnClick: false }"
       ref="thumbContainer"
       class="thumb-container"
       placement="top"
       :arrow="false"
-      v-bind="{ hideOnClick: false }"
       :style="{ left: thumbLeft }"
     >
       <slot name="thumb">

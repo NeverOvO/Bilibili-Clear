@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 export const LocalUploadLimit = 1024
 export interface ImageItem {
   name: string
@@ -7,7 +9,7 @@ export const getEmptyImage = () => ({
   name: '',
   url: '',
 })
-export const images: ImageItem[] = []
+export const images = reactive<ImageItem[]>([])
 export const addImage = (item: ImageItem) => {
   if (!item.name || !item.url) {
     return

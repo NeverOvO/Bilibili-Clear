@@ -1,9 +1,9 @@
 <template>
   <div class="be-textbox" role="textbox" :class="{ linear }">
     <input
+      v-bind="$attrs"
       ref="input"
       type="text"
-      v-bind="$attrs"
       :value="text"
       v-on="restListeners"
       @change.stop="change"

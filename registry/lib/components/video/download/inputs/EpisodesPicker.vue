@@ -38,14 +38,18 @@
           @after-leave="onSectionTransitionEnd"
         >
           <div v-show="!section.isCollapsed" class="episodes-picker-section-items">
-            <div v-for="item of section.entries" :key="item.key" class="episodes-picker-item">
+            <div
+              v-for="item of section.entries"
+              :key="item.key"
+              class="episodes-picker-item"
+              @click="shiftSelect($event, item)"
+            >
               <CheckBox
                 v-model="item.isChecked"
                 icon-position="left"
                 :data-aid="item.inputItem.aid"
                 :data-cid="item.inputItem.cid"
                 :data-bvid="item.inputItem.bvid"
-                @click.native="shiftSelect($event, item)"
               >
                 <span class="episode-title">
                   {{ item.title }}

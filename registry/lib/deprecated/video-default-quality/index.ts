@@ -29,7 +29,7 @@ const entry: ComponentEntry<Options> = async ({ settings }) => {
       return
     }
     const [highestQualities] = qualityItems
-      .map(it => parseInt(it.getAttribute('data-value')))
+      .map(it => parseInt(it.getAttribute('data-value'), 10))
       .sort(descendingSort(i => i))
     const [targetQuality] = allQualities
       .filter(it => it.name === settings.options.quality)
@@ -42,7 +42,7 @@ const entry: ComponentEntry<Options> = async ({ settings }) => {
     const video = (await select('video')) as HTMLVideoElement
     const onplay = () => {
       qualityItems.forEach(it => {
-        if (parseInt(it.getAttribute('data-value')) === finalQuality) {
+        if (parseInt(it.getAttribute('data-value'), 10) === finalQuality) {
           it.click()
         }
       })

@@ -48,7 +48,7 @@ export class CommentAreaV1 extends DomCommentArea {
         userName: replyUser.textContent,
         content: replyElement.querySelector('.text-con').textContent,
         timeText: replyElement.querySelector('.info .time, .info .time-location').textContent,
-        likes: parseInt(replyElement.querySelector('.info .like span').textContent),
+        likes: parseInt(replyElement.querySelector('.info .like span').textContent, 10),
         frameworkSpecificProps: undefined,
       })
     }
@@ -60,7 +60,7 @@ export class CommentAreaV1 extends DomCommentArea {
       userName: user.textContent,
       content: element.querySelector('.con .text').textContent,
       timeText: element.querySelector('.con .info .time, .info .time-location').textContent,
-      likes: parseInt(element.querySelector('.con .like span').textContent),
+      likes: parseInt(element.querySelector('.con .like span').textContent, 10),
       replies: [],
       frameworkSpecificProps: undefined,
     })

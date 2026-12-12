@@ -207,7 +207,9 @@ export class Reorder extends EventTarget {
   }
   /** 获取各元素的`order`映射 */
   getOrderMap() {
-    return new Map(this.children.map(e => [e, parseInt(e.style.order)]) as [HTMLElement, number][])
+    return new Map(
+      this.children.map(e => [e, parseInt(e.style.order, 10)]) as [HTMLElement, number][],
+    )
   }
   /** 切换开启状态 */
   toggle() {
@@ -316,25 +318,25 @@ export class Reorder extends EventTarget {
             e.style.transition = ''
             if (e.classList.contains(ReorderIncreaseClassName)) {
               orderOffset--
-              e.style.order = (parseInt(e.style.order) + 1).toString()
+              e.style.order = (parseInt(e.style.order, 10) + 1).toString()
               e.classList.remove(ReorderIncreaseClassName)
               changedSnapshots.push(this.snapshots.get(e))
             } else if (e.classList.contains(ReorderDecreaseClassName)) {
               orderOffset++
-              e.style.order = (parseInt(e.style.order) - 1).toString()
+              e.style.order = (parseInt(e.style.order, 10) - 1).toString()
               e.classList.remove(ReorderDecreaseClassName)
               changedSnapshots.push(this.snapshots.get(e))
             }
           })
           element.style.userSelect = ''
-          element.style.order = (parseInt(element.style.order) + orderOffset).toString()
+          element.style.order = (parseInt(element.style.order, 10) + orderOffset).toString()
           element.style.transform = ''
           element.style.transition = ''
           this.dispatchEvent(
             new CustomEvent('reorder', {
               detail: this.children.map(c => ({
                 element: c,
-                order: parseInt(c.style.order),
+                order: parseInt(c.style.order, 10),
               })),
             }),
           )

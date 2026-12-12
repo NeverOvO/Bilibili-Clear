@@ -1,15 +1,6 @@
 <template>
   <div class="minimal-home-operations">
-    <VButton
-      round
-      icon
-      class="minimal-home-operations-refresh"
-      title="刷新"
-      @click="
-        backToTop()
-        $emit('refresh')
-      "
-    >
+    <VButton round icon class="minimal-home-operations-refresh" title="刷新" @click="refresh">
       <VIcon icon="mdi-refresh" :size="size" />
     </VButton>
     <VButton round icon class="minimal-home-operations-top" title="返回顶部" @click="backToTop">
@@ -28,6 +19,10 @@ export default Vue.extend({
     }
   },
   methods: {
+    refresh() {
+      this.backToTop()
+      this.$emit('refresh')
+    },
     backToTop() {
       window.scrollTo(0, 0)
     },

@@ -47,7 +47,6 @@
       id="bilibili-clear-widgets-dialog"
       ref="widgetsPanelPopup"
       :open="widgetsOpened"
-      @popup-change="widgetsOpened = $event"
       class="widgets-panel-popup clear-panel-dialog"
       role="dialog"
       aria-modal="true"
@@ -55,6 +54,7 @@
       tabindex="-1"
       :fixed="true"
       :auto-close="false"
+      @popup-change="widgetsOpened = $event"
     >
       <WidgetsPanel :active="widgetsOpened" @close="closePanel" @settings="openPanel('settings')" />
     </VPopup>
@@ -63,7 +63,6 @@
       id="bilibili-clear-settings-dialog"
       ref="settingsPanelPopup"
       :open="settingsOpened"
-      @popup-change="settingsOpened = $event"
       class="settings-panel-popup clear-panel-dialog"
       role="dialog"
       aria-modal="true"
@@ -71,6 +70,7 @@
       tabindex="-1"
       :fixed="true"
       :auto-close="false"
+      @popup-change="settingsOpened = $event"
     >
       <SettingsPanel :active="settingsOpened" @close="closePanel" />
     </VPopup>
@@ -182,7 +182,7 @@ export default {
       this.widgetsOpened = false
     },
     getActiveDialog(): HTMLElement | null {
-      return this.activePanel ? this.$refs[`${this.activePanel}PanelPopup`]?.$el ?? null : null
+      return this.activePanel ? (this.$refs[`${this.activePanel}PanelPopup`]?.$el ?? null) : null
     },
     isVisible(element: HTMLElement) {
       return (
@@ -347,7 +347,9 @@ body.bilibili-clear-dialog-open {
       box-shadow: 0 4px 16px rgba(18, 33, 44, 0.12);
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+      transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
       > span {
         white-space: nowrap;
         line-height: 13px;
@@ -386,7 +388,9 @@ body.bilibili-clear-dialog-open {
     background: var(--clear-panel-bg);
     color: var(--clear-panel-ink);
     border: 1px solid var(--clear-panel-border);
-    box-shadow: 0 24px 80px rgba(18, 33, 44, 0.24), 0 4px 16px rgba(18, 33, 44, 0.1);
+    box-shadow:
+      0 24px 80px rgba(18, 33, 44, 0.24),
+      0 4px 16px rgba(18, 33, 44, 0.1);
     outline: none;
     &.open,
     &.close {

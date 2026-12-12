@@ -37,7 +37,7 @@
           </UpInfo>
           <div class="fresh-home-rank-list-stats">
             <VIcon icon="play" :size="16" />
-            {{ firstItem.playCount | formatCount }}
+            {{ formatCount(firstItem.playCount) }}
           </div>
         </a>
         <div class="fresh-home-rank-list-laser" data-number="1"></div>
@@ -58,9 +58,9 @@
           </UpInfo>
           <div class="fresh-home-rank-list-stats">
             <VIcon icon="play" :size="16" />
-            {{ secondItem.playCount | formatCount }}
+            {{ formatCount(secondItem.playCount) }}
             <VIcon icon="danmaku" :size="16" />
-            {{ secondItem.danmakuCount | formatCount }}
+            {{ formatCount(secondItem.danmakuCount) }}
           </div>
         </a>
         <a class="fresh-home-rank-list-cover" target="_blank" :href="secondItem.videoHref">
@@ -87,9 +87,9 @@
           </UpInfo>
           <div class="fresh-home-rank-list-stats">
             <VIcon icon="play" :size="16" />
-            {{ thirdItem.playCount | formatCount }}
+            {{ formatCount(thirdItem.playCount) }}
             <VIcon icon="danmaku" :size="16" />
-            {{ thirdItem.danmakuCount | formatCount }}
+            {{ formatCount(thirdItem.danmakuCount) }}
           </div>
         </a>
         <a class="fresh-home-rank-list-cover" target="_blank" :href="thirdItem.videoHref">
@@ -118,9 +118,6 @@ export default Vue.extend({
     VLoading,
     VEmpty,
     VButton,
-  },
-  filters: {
-    formatCount,
   },
   mixins: [requestMixin(), cssVariableMixin(rankListCssVars)],
   props: {
@@ -159,6 +156,7 @@ export default Vue.extend({
       return this.items.slice(6, 10)
     },
   },
+  methods: { formatCount },
 })
 </script>
 <style lang="scss">

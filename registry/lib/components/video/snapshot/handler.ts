@@ -96,7 +96,9 @@ export async function generateDownloadAssets(infos: DownloadVideoInfo[], toast: 
       toast.message = `生成视频快照中... (${count}/${infos.length})`
       return {
         name: `${input.title}_snapshot.jpg`,
-        data: await createSnapshotGrid(parseInt(input.aid), parseInt(input.cid)).then(toBlob),
+        data: await createSnapshotGrid(parseInt(input.aid, 10), parseInt(input.cid, 10)).then(
+          toBlob,
+        ),
       }
     }),
   )

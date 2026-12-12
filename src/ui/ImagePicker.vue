@@ -44,9 +44,7 @@
             <TextBox v-model="newImage.url" :disabled="!addImagePopupOpen"></TextBox>
           </div>
           <div class="add-image-row buttons">
-            <VButton :disabled="!addImagePopupOpen" @click="closeAddImagePopup()">
-              取消
-            </VButton>
+            <VButton :disabled="!addImagePopupOpen" @click="closeAddImagePopup()"> 取消 </VButton>
             <VButton
               :disabled="!newImage.url || !newImage.name"
               type="primary"
@@ -70,9 +68,7 @@
         <VButton :disabled="!selectedImage.name" class="edit-image" @click="editImage()">
           编辑
         </VButton>
-        <VButton :disabled="!selectedImage.name" @click="removeSelectedImage()">
-          删除
-        </VButton>
+        <VButton :disabled="!selectedImage.name" @click="removeSelectedImage()"> 删除 </VButton>
       </div>
       <div class="operations">
         <VButton :disabled="!popupOpen" @click="cancel()"> 取消 </VButton>
@@ -199,7 +195,9 @@ export default Vue.extend({
           position: absolute;
         }
         @include round-corner(4px);
-        transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+        transition:
+          transform 0.2s ease-out,
+          box-shadow 0.2s ease-out;
         outline: none !important;
         overflow: hidden;
         cursor: pointer;
@@ -212,7 +210,9 @@ export default Vue.extend({
         }
         &:hover,
         &:focus-within {
-          box-shadow: 0 0 0 2px var(--theme-color), 0 0 0 4px var(--theme-color-20);
+          box-shadow:
+            0 0 0 2px var(--theme-color),
+            0 0 0 4px var(--theme-color-20);
           img {
             transform: scale(1.1);
           }

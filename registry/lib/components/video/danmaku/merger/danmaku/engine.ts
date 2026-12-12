@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment, no-underscore-dangle */
+/* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
 /**
  * 弹幕合并引擎
@@ -424,11 +424,11 @@ export class DanmakuEngine {
               this.styleCache.fontWeight = profile.dmSetting.bold ? 'bold' : 'normal'
             }
           }
-        } catch (e) {
+        } catch {
           /* 忽略本地配置解析失败 */
         }
       }
-    } catch (e) {
+    } catch {
       /* 忽略样式同步异常 */
     }
   }
@@ -516,7 +516,7 @@ export class DanmakuEngine {
         e.preventDefault()
         e.stopPropagation()
         if (this.video) {
-          this.video.currentTime = parseInt(timeMatch[1]) * 60 + parseInt(timeMatch[2])
+          this.video.currentTime = parseInt(timeMatch[1], 10) * 60 + parseInt(timeMatch[2], 10)
           this.video.play()
         }
       }

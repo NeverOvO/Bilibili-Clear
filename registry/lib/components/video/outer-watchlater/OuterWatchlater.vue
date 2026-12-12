@@ -34,8 +34,12 @@ export default Vue.extend({
   },
   computed: {
     on() {
-      console.log(this.watchlaterList, this.aid, this.watchlaterList.includes(parseInt(this.aid)))
-      return this.watchlaterList.includes(parseInt(this.aid))
+      console.log(
+        this.watchlaterList,
+        this.aid,
+        this.watchlaterList.includes(parseInt(this.aid, 10)),
+      )
+      return this.watchlaterList.includes(parseInt(this.aid, 10))
     },
     displayModeClass() {
       return {

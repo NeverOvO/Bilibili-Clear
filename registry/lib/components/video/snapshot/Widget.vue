@@ -41,7 +41,7 @@ export default Vue.extend({
       try {
         const { aid, cid } = unsafeWindow
         if (!this.canvas) {
-          this.canvas = await createSnapshotGrid(parseInt(aid), parseInt(cid))
+          this.canvas = await createSnapshotGrid(parseInt(aid, 10), parseInt(cid, 10))
         }
         if ((await viewer.setCanvas(this.canvas)) && getOptions().enablePreviewDownload) {
           await viewer.setDownloadable(`${getFriendlyTitle(true)}_snapshot.jpg`)

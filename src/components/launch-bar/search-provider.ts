@@ -61,34 +61,32 @@ export const searchProvider: LaunchBarActionProvider = {
     results.push(
       ...suggests
         .filter(result => typeof result?.value === 'string' && result.value.trim())
-        .map(
-          (result): LaunchBarAction => ({
-            name: `${input}.${result.value}`,
-            icon: 'search',
-            suggestName: result.value,
-            content: async () =>
-              Vue.extend({
-                render: h => {
-                  // API-provided HTML is untrusted. Recreate highlights from plain text.
-                  const { value } = result
-                  const start = value.toLowerCase().indexOf(input.toLowerCase())
-                  return h(
-                    'div',
-                    start < 0 || !input
-                      ? [value]
-                      : [
-                          value.slice(0, start),
-                          h('span', { class: 'suggest-highlight' }, [
-                            value.slice(start, start + input.length),
-                          ]),
-                          value.slice(start + input.length),
-                        ],
-                  )
-                },
-              }),
-            action: () => search(result.value),
-          }),
-        ),
+        .map((result): LaunchBarAction => ({
+          name: `${input}.${result.value}`,
+          icon: 'search',
+          suggestName: result.value,
+          content: async () =>
+            Vue.extend({
+              render: h => {
+                // API-provided HTML is untrusted. Recreate highlights from plain text.
+                const { value } = result
+                const start = value.toLowerCase().indexOf(input.toLowerCase())
+                return h(
+                  'div',
+                  start < 0 || !input
+                    ? [value]
+                    : [
+                        value.slice(0, start),
+                        h('span', { class: 'suggest-highlight' }, [
+                          value.slice(start, start + input.length),
+                        ]),
+                        value.slice(start + input.length),
+                      ],
+                )
+              },
+            }),
+          action: () => search(result.value),
+        })),
     )
     return lodash.uniqBy(results, it => it.name)
   },

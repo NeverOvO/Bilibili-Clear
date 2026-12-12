@@ -239,7 +239,7 @@ export class LiveSocket extends EventTarget {
     this.webSocket.addEventListener('open', () => {
       const enterRoomData = {
         roomid: this.roomID,
-        uid: parseInt(getUID()),
+        uid: parseInt(getUID(), 10),
         protover: 2,
         platform: 'web',
         clientVer: '1.10.1',

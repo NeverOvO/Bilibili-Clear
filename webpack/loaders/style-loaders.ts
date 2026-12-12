@@ -28,5 +28,13 @@ export const sassLoader: RuleSetUseItem = {
   },
 }
 
-export const cssStyleLoaders = [cssLoader, postCssLoader]
-export const sassStyleLoaders = [cssLoader, postCssLoader, sassLoader]
+export const styleLoaders = (inlineMaps = true) => {
+  // css-loader otherwise embeds another copy of every style in the shipped script.
+  // Keep the standalone userscript map and the development loader defaults.
+  const css = inlineMaps
+    ? cssLoader
+    : { loader: 'css-loader', options: { esModule: false, sourceMap: false } }
+  const cssStyleLoaders = [css, postCssLoader]
+  return { cssStyleLoaders, sassStyleLoaders: [...cssStyleLoaders, sassLoader] }
+}
+export const { cssStyleLoaders, sassStyleLoaders } = styleLoaders()

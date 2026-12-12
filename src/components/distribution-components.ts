@@ -55,9 +55,8 @@ export const distributionComponents: ComponentMetadata[] = []
 
 export const loadDistributionComponents = async () => {
   const { components, componentsMap } = await import('./component')
-  const { settings, defaultSettings, componentToSettings, isComponentEnabled } = await import(
-    '@/core/settings'
-  )
+  const { settings, defaultSettings, componentToSettings, isComponentEnabled } =
+    await import('@/core/settings')
   const { batchSettingsWrites } = await import('@/core/settings/listener')
   const applyDefaults = (component: ComponentMetadata<any>) => {
     const { name } = component

@@ -185,7 +185,7 @@ const matchMatcher = (
 ): boolean => {
   if (matcher.kind === 'logic') {
     addDebugStep(steps, 'matcher', depth, `${matcher.operator} 条件组开始检查`)
-    let matched = false
+    let matched
     switch (matcher.operator) {
       case 'AND': {
         matched = true
@@ -223,7 +223,7 @@ const matchMatcher = (
     )
     return matched
   }
-  let matched = false
+  let matched
   if (matcher.type === 'RULE-SET') {
     matched = matchRuleSet(context.localRuleSets[matcher.argument], context.video)
   } else {

@@ -94,7 +94,7 @@ export class SwipeAction extends EventTarget {
         this.dispatchEvent(new CustomEvent('cancel'))
         this.lastAction = null
       } else {
-        let speedFactor = 0
+        let speedFactor
         if (this.startPosition.y < 1 / 3) {
           speedFactor = 0.05
         } else if (this.startPosition.y >= 1 / 3 && this.startPosition.y <= 2 / 3) {

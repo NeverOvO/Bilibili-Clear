@@ -47,7 +47,7 @@ export class Emoticons {
       }
       return response.data.data.slice(2)
     } catch (error) {
-      throw new Error('获取表情包失败')
+      throw new Error('获取表情包失败', { cause: error })
     }
   }
 
@@ -82,7 +82,7 @@ export class Emoticons {
       }
       return response.data.room_id
     } catch (error) {
-      throw new Error('获取直播间id失败')
+      throw new Error('获取直播间id失败', { cause: error })
     }
   }
 

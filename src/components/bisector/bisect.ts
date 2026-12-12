@@ -1,5 +1,3 @@
-/* eslint-disable no-bitwise */
-
 export interface BisectNext<O> {
   low: number
   high: number

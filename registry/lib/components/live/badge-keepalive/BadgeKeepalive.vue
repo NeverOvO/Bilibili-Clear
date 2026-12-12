@@ -46,7 +46,7 @@ const handleRoomIdChange = (value: string) => {
   }
 }
 const handleClickTimesChange = (value: string) => {
-  const parsedNum = parseInt(value)
+  const parsedNum = parseInt(value, 10)
   if (!isNaN(parsedNum)) {
     clickTimes.value = parsedNum.toString()
   }

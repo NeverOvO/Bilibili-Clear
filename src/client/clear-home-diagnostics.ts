@@ -30,7 +30,7 @@ const onHome = () =>
   location.hostname === 'www.bilibili.com' &&
   /^\/(?:index\.html)?$/.test(location.pathname)
 const stateLabel = () =>
-  ({ loading: '解析中', interactive: 'DOM 就绪', complete: '加载完成' }[document.readyState])
+  ({ loading: '解析中', interactive: 'DOM 就绪', complete: '加载完成' })[document.readyState]
 const shortText = (value: string, limit: number) => value.slice(0, limit)
 const timeLabel = (at: number) => `${at.toFixed(1)} ms`
 
@@ -365,8 +365,7 @@ export const startHomeStartupDiagnostics = () => {
       recordPaint(entry)
     }
     const navigation = performance.getEntriesByType('navigation')[0] as
-      | PerformanceNavigationTiming
-      | undefined
+      PerformanceNavigationTiming | undefined
     if (navigation?.domContentLoadedEventStart) {
       recordHomeStartup(
         '已有 DOMContentLoaded 时间',

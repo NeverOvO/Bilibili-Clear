@@ -59,7 +59,7 @@ export class BingTranslate extends MachineTranslateProvider {
       throw new Error('调用Bing翻译失败.')
     } catch (error) {
       console.error('Translator: Bing', error)
-      throw new Error('调用Bing翻译失败.')
+      throw new Error('调用Bing翻译失败.', { cause: error })
     }
   }
 }
@@ -93,7 +93,7 @@ export class GoogleTranslate extends MachineTranslateProvider {
       return result
     } catch (error) {
       console.error('Translator: Google', error)
-      throw new Error('调用Google翻译失败.')
+      throw new Error('调用Google翻译失败.', { cause: error })
     }
   }
 }

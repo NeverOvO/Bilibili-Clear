@@ -4,6 +4,8 @@ export const filter =
   <T>(predicate: (value: T) => boolean) =>
   ({ subscribe, next }: PublishContext<T>) => {
     subscribe(value => {
-      predicate(value) && next(value)
+      if (predicate(value)) {
+        next(value)
+      }
     })
   }

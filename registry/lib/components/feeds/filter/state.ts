@@ -156,7 +156,7 @@ const createFeedsFilterState = () => {
   const updateBlockSide = () => {
     Object.entries(sideCards).forEach(([id, type]) => {
       const className = sideBlock + type.className
-      if (blockSideCards.value.includes(parseInt(id))) {
+      if (blockSideCards.value.includes(parseInt(id, 10))) {
         document.body.classList.add(className)
       } else {
         document.body.classList.remove(className)

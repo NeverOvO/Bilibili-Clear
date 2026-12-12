@@ -93,10 +93,14 @@ export const component = defineComponentMetadata({
   // ],
   entry,
   unload: () => {
-    config && (config.enable = false)
+    if (config) {
+      config.enable = false
+    }
   },
   reload: () => {
-    config && (config.enable = true)
+    if (config) {
+      config.enable = true
+    }
   },
   extraOptions: () => import('./settings/ExtraOptions.vue').then(m => m.default),
   options,

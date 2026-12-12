@@ -3,7 +3,7 @@ import TerserPlugin from 'terser-webpack-plugin'
 import webpack, { Configuration } from 'webpack'
 import path from 'path'
 import get from 'lodash/get'
-import { cssStyleLoaders, sassStyleLoaders, styleLoader } from './loaders/style-loaders'
+import { styleLoaders, styleLoader } from './loaders/style-loaders'
 import { tsLoaders } from './loaders/ts-loader'
 import { altCdn } from './cdn'
 import { runtimeInfo } from './compilation-info/runtime'
@@ -12,7 +12,11 @@ import commonMeta from '../src/client/common.meta.json'
 import * as gitInfo from './compilation-info/git'
 
 const relativePath = (p: string) => path.join(process.cwd(), p)
-export const getDefaultConfig = (src = relativePath('src')): Configuration => {
+export const getDefaultConfig = (
+  src = relativePath('src'),
+  inlineStyleMaps = true,
+): Configuration => {
+  const { cssStyleLoaders, sassStyleLoaders } = styleLoaders(inlineStyleMaps)
   const sourceRoots = [src, relativePath('registry/lib')]
   return {
     mode: 'development',
@@ -30,7 +34,7 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
       alias: {
         '@': relativePath('src'),
         // The registry consumes the same runtime from window.Vue. Templates compile at build time.
-        'vue$': '@vue/compat/dist/vue.runtime.esm-bundler.js',
+        vue$: '@vue/compat/dist/vue.runtime.esm-bundler.js',
         'fuse.js$': 'fuse.js/dist/fuse.basic.esm.min.js',
       },
     },

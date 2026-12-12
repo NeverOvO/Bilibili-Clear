@@ -12,8 +12,7 @@ export type VueModule = VueComponent | { default: VueComponent }
 
 type DescriptionInput = string | Executable<string>
 export type I18nDescription =
-  | DescriptionInput
-  | { 'zh-CN': DescriptionInput; [key: string]: DescriptionInput }
+  DescriptionInput | { 'zh-CN': DescriptionInput; [key: string]: DescriptionInput }
 export type WithName = {
   name: string
   displayName: string

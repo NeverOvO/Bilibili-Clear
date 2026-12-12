@@ -11,7 +11,9 @@ export const bufferSet =
       } else {
         set.delete(value)
       }
-      set.size !== oldSize && next([...set])
+      if (set.size !== oldSize) {
+        next([...set])
+      }
     })
     return () => {
       set.clear()

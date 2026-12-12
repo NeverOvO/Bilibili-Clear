@@ -27,7 +27,7 @@ function calcMarginTop() {
   const e = window.innerHeight
   const t = Math.max((document.body && document.body.clientWidth) || window.innerWidth, 1100)
   const n = innerWidth > 1680 ? 411 : 350
-  const o = parseInt(String((16 * (e - (window.innerWidth > 1690 ? 318 : 308))) / 9))
+  const o = parseInt(String((16 * (e - (window.innerWidth > 1690 ? 318 : 308))) / 9), 10)
   const r = t - 112 - n
   const d = r < o ? r : o
   const a = Math.round((d + n) * (9 / 16)) + (innerWidth > 1680 ? 56 : 46)

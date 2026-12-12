@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle */
 import { dmLog } from '../danmaku/log'
 import type { DanmakuEngine } from '../danmaku/engine'
 import type { NativeDanmakuApi } from '../danmaku/inject'

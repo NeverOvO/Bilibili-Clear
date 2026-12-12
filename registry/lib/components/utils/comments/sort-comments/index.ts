@@ -34,23 +34,25 @@ type CompareFn = (a: CommentItem, b: CommentItem) => number
 
 const compareFns: Record<CommentSortMode, CompareFn> = {
   [CommentSortMode.Default]: (a, b) => {
-    const idA = parseInt(a.id)
-    const idB = parseInt(b.id)
+    const idA = parseInt(a.id, 10)
+    const idB = parseInt(b.id, 10)
     if (!Number.isNaN(idA) && !Number.isNaN(idB)) {
       return idA - idB
     }
     return 0
   },
-  [CommentSortMode.LikesDescending]: (a, b) => b.likes - a.likes || parseInt(a.id) - parseInt(b.id),
-  [CommentSortMode.LikesAscending]: (a, b) => a.likes - b.likes || parseInt(a.id) - parseInt(b.id),
+  [CommentSortMode.LikesDescending]: (a, b) =>
+    b.likes - a.likes || parseInt(a.id, 10) - parseInt(b.id, 10),
+  [CommentSortMode.LikesAscending]: (a, b) =>
+    a.likes - b.likes || parseInt(a.id, 10) - parseInt(b.id, 10),
   [CommentSortMode.TimeDescending]: (a, b) =>
-    getTime(b) - getTime(a) || parseInt(a.id) - parseInt(b.id),
+    getTime(b) - getTime(a) || parseInt(a.id, 10) - parseInt(b.id, 10),
   [CommentSortMode.TimeAscending]: (a, b) =>
-    getTime(a) - getTime(b) || parseInt(a.id) - parseInt(b.id),
+    getTime(a) - getTime(b) || parseInt(a.id, 10) - parseInt(b.id, 10),
   [CommentSortMode.LevelDescending]: (a, b) =>
-    getUserLevel(b) - getUserLevel(a) || parseInt(a.id) - parseInt(b.id),
+    getUserLevel(b) - getUserLevel(a) || parseInt(a.id, 10) - parseInt(b.id, 10),
   [CommentSortMode.LevelAscending]: (a, b) =>
-    getUserLevel(a) - getUserLevel(b) || parseInt(a.id) - parseInt(b.id),
+    getUserLevel(a) - getUserLevel(b) || parseInt(a.id, 10) - parseInt(b.id, 10),
 }
 
 // ============ CSS order 排序（避免 DOM 移动导致 Lit 重渲染闪烁） ============

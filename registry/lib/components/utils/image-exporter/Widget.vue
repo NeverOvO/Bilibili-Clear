@@ -34,10 +34,7 @@ export default Vue.extend({
       this.busy = true
       try {
         const publishDate = getTitleVariablesFromDate(
-          new Date(
-            // eslint-disable-next-line no-underscore-dangle
-            (unsafeWindow.__INITIAL_STATE__?.readInfo?.publish_time ?? 0) * 1000,
-          ),
+          new Date((unsafeWindow.__INITIAL_STATE__?.readInfo?.publish_time ?? 0) * 1000),
         )
         const variables = {
           cv: document.URL.match(/read\/cv(\d+)/)?.at(1),

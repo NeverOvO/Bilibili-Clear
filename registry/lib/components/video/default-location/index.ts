@@ -74,7 +74,9 @@ async function waitWithMoments<R>(
   setNextMoment()
 
   const result = await promise
-  timeoutId !== null && clearTimeout(timeoutId)
+  if (timeoutId !== null) {
+    clearTimeout(timeoutId)
+  }
   return new WaitResult(lastMoment.time, result)
 }
 
@@ -91,7 +93,7 @@ const waitComment = async (): Promise<boolean> => {
         callback: (async theTime => {
           console.warn(`[videoDefaultLocation] waiting more than ${theTime}ms for the page to load`)
         }) as WaitMoment['callback'],
-      } as WaitMoment),
+      }) as WaitMoment,
   )
   const res = (await waitWithMoments(promise, moments)).result
   if (res === null) {

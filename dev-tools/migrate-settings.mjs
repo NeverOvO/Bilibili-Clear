@@ -23,7 +23,12 @@ const run = async () => {
   for (let index = 0; index < args.length; index += 2) {
     const key = args[index]
     const value = args[index + 1]
-    if (!['--input', '--output'].includes(key) || !value || value.startsWith('--') || values.has(key)) {
+    if (
+      !['--input', '--output'].includes(key) ||
+      !value ||
+      value.startsWith('--') ||
+      values.has(key)
+    ) {
       throw new Error('Specify exactly one --input and one --output. Use --help for usage.')
     }
     values.set(key, value)
@@ -49,7 +54,9 @@ const run = async () => {
     throw new Error('The input must be a valid JSON settings export.')
   }
   validateSettingsExport(parsed)
-  const manifestPath = fileURLToPath(new URL('../src/core/distribution-manifest.json', import.meta.url))
+  const manifestPath = fileURLToPath(
+    new URL('../src/core/distribution-manifest.json', import.meta.url),
+  )
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   const converted = migrateSettings(parsed, manifest)
   try {
@@ -60,9 +67,14 @@ const run = async () => {
     })
   } catch (error) {
     if (error.code === 'EEXIST') {
-      throw new Error('The output already exists. Choose a new file; existing data was not changed.')
+      throw new Error(
+        'The output already exists. Choose a new file; existing data was not changed.',
+        { cause: error },
+      )
     }
-    throw new Error('Cannot create the output file. Choose a writable existing directory.')
+    throw new Error('Cannot create the output file. Choose a writable existing directory.', {
+      cause: error,
+    })
   }
   console.log('Created Bilibili Clear settings. Import them after installing Bilibili Clear.')
 }

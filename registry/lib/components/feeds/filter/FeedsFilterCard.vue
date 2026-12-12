@@ -23,7 +23,7 @@
         type="text"
         @keydown.enter="addNewPattern(newPattern)"
       />
-      <VButton type="transparent" @click.native="addNewPattern(newPattern)">
+      <VButton type="transparent" @click="addNewPattern(newPattern)">
         <VIcon title="添加" icon="mdi-plus" :size="18" />
       </VButton>
     </div>
@@ -46,14 +46,9 @@
             :title="p.enabled ? '已启用' : '已禁用'"
             :icon="p.enabled ? 'mdi-check' : 'mdi-cancel'"
             :size="16"
-            @click.native="togglePattern(p)"
+            @click="togglePattern(p)"
           />
-          <VIcon
-            title="删除"
-            icon="mdi-trash-can-outline"
-            :size="16"
-            @click.native="deletePattern(p)"
-          />
+          <VIcon title="删除" icon="mdi-trash-can-outline" :size="16" @click="deletePattern(p)" />
         </div>
       </div>
     </div>

@@ -53,7 +53,7 @@ registerData(contentFiltersKey, [] as FeedsContentFilter[])
 /** 对动态内容进行过滤 */
 export const applyContentFilter = <T>(items: T[]) => {
   const [contentFilters] = getData(contentFiltersKey) as [FeedsContentFilter[]]
-  const result = contentFilters.reduce((acc, it) => (acc = it.filter(acc)), items)
+  const result = contentFilters.reduce((acc, it) => it.filter(acc), items)
   return result
 }
 /** 对异步获取动态内容的函数进行包装, 将返回值套用 `applyContentFilter` */
@@ -127,7 +127,7 @@ export const getVideoFeeds = withContentFilter(
             })
           return {
             id: card.id_str,
-            aid: parseInt(archive.aid),
+            aid: parseInt(archive.aid, 10),
             bvid: archive.bvid,
             title: archive.title,
             upFaceUrl: author.face,

@@ -70,7 +70,7 @@ class VideoLegacyAutoPlay extends LegacyAutoPlay {
     const sequentialNumbers = videoSequentialNumber.innerHTML
       .replace(/[（）]/g, '')
       .split('/')
-      .map(it => parseInt(it))
+      .map(it => parseInt(it, 10))
     const lastVideoElement = dq(
       '.action-list .action-list-item-wrap:last-child .action-list-item .actionlist-item-inner, .video-pod__list .pod-item:last-child',
     )

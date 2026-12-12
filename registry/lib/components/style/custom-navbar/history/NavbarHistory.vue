@@ -254,7 +254,7 @@ export default Vue.extend({
             switch: targetState.toString(),
           }).toString(),
         )
-      } catch (error) {
+      } catch {
         this.paused = !targetState
       }
     },

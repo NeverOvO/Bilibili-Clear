@@ -44,7 +44,7 @@ const builtInTagFilters: TagFilter[] = [
     const counts = lodash.countBy(tags, (t: ComponentTag) => t.name)
     return lodash
       .uniqBy(tags, t => t.name)
-      .map(t => ({ ...t, count: counts[t.name] } as SettingsTag))
+      .map(t => ({ ...t, count: counts[t.name] }) as SettingsTag)
   },
 ]
 export const [tagFilters] = registerAndGetData('settingsPanel.tagFilters', builtInTagFilters)

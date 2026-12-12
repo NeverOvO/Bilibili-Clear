@@ -21,7 +21,7 @@ const entry = async () => {
     const selectedQuality = dq(
       `${playerAgent.query.control.buttons.quality.selector} .bui-select-item-active, ${playerAgent.query.control.buttons.quality.selector} .active`,
     )
-    const quality = selectedQuality ? parseInt(selectedQuality.getAttribute('data-value')) : 0
+    const quality = selectedQuality ? parseInt(selectedQuality.getAttribute('data-value'), 10) : 0
     const fps = (() => {
       switch (quality) {
         // 60fps

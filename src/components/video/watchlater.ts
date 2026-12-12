@@ -123,7 +123,7 @@ export async function getWatchlaterList(raw = false): Promise<number[] | RawWatc
  * @param add 添加/删除
  */
 export const toggleWatchlater = async (aid: string | number, add?: boolean | undefined) => {
-  const id = parseInt(aid.toString())
+  const id = parseInt(aid.toString(), 10)
   if (Number.isNaN(id)) {
     return
   }

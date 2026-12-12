@@ -30,14 +30,13 @@ const findStore = (): FeedStore | undefined => {
     return undefined
   }
   // The production homepage exposes its Pinia instance through the Vue app.
-  // eslint-disable-next-line no-underscore-dangle
+
   const provides = (unsafeWindow.document.querySelector('#app') as any)?.__vue_app__?._context
     ?.provides
   if (!provides) {
     return undefined
   }
   for (const key of Reflect.ownKeys(provides)) {
-    // eslint-disable-next-line no-underscore-dangle
     const store = provides[key]?._s?.get?.('feed') as FeedStore | undefined
     if (
       store?.homeVersion === 'V8' &&

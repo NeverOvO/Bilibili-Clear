@@ -110,7 +110,7 @@ const parseCard = async (element: HTMLElement): Promise<FeedsCard> => {
     return [currentText, currentTitle].filter(it => Boolean(it)).join('\n')
   }
   const getNumber = async (selector: string) => {
-    const result = parseInt(await getSimpleText(selector))
+    const result = parseInt(await getSimpleText(selector), 10)
     if (isNaN(result)) {
       return 0
     }

@@ -161,7 +161,7 @@ const entry = async () => {
       const resolvedUrl = (() => {
         try {
           return new URL(url, location.origin + location.pathname).toString()
-        } catch (error) {
+        } catch {
           console.warn('History API URL', `解析失败: ${url}`)
           return url
         }

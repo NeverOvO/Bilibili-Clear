@@ -81,6 +81,7 @@ export class DanmakuStack {
     this.trackHeight = DanmakuStack.margin * 2 + height
     this.trackCount = parseInt(
       fixed((this.resolution.y * (1 - this.bottomMarginPercent)) / this.trackHeight, 0),
+      10,
     )
   }
   getTextSize(danmaku: Danmaku) {
@@ -108,7 +109,7 @@ export class DanmakuStack {
     const visibleTime =
       (this.duration(danmaku) * width) / (this.resolution.x + width) + DanmakuStack.nextDanmakuDelay
     let trackNumber = initTrackNumber
-    let overlayDanmaku = null
+    let overlayDanmaku
     // 寻找前面已发送的弹幕中可能重叠的
     const overlayDanmakuInTrack = (it: TrackItem) => willOverlay(it, trackNumber, width)
     do {
@@ -165,7 +166,7 @@ export class DanmakuStack {
           visible: danmaku.startTime + visibleTime,
           end: danmaku.startTime + this.duration(danmaku),
           trackNumber,
-        } as HorizontalTrackItem),
+        }) as HorizontalTrackItem,
       getTag: ({ trackNumber, x, y }) =>
         `\\move(${this.resolution.x + x},${
           trackNumber * this.trackHeight + DanmakuStack.margin + y
@@ -207,8 +208,8 @@ export class DanmakuStack {
     })
   }
   push(danmaku: Danmaku) {
-    let tags = ''
-    let stack: { tags: string }[] = []
+    let tags
+    let stack: { tags: string }[]
     switch (DanmakuStack.danmakuType[danmaku.type]) {
       case 'normal':
       case 'reversed': {

@@ -61,6 +61,7 @@ export default Vue.extend({
       }
       this.closing = new Promise<void>(resolve => {
         const element = this.$el as HTMLElement
+        let timer: number
         const finish = (event?: TransitionEvent) => {
           if (event && event.target !== element) {
             return
@@ -72,7 +73,7 @@ export default Vue.extend({
           resolve()
         }
         // No transitionend when animations are disabled or the dialog is already hidden.
-        const timer = window.setTimeout(finish, 300)
+        timer = window.setTimeout(finish, 300)
         element.addEventListener('transitionend', finish)
         this.open = false
       })

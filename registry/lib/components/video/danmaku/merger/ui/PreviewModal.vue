@@ -105,11 +105,11 @@ export default Vue.extend({
   z-index: 2147483100 !important;
 }
 
-::v-deep .dm-merger-modal {
+:deep(.dm-merger-modal) {
   max-height: 70vh;
 }
 
-::v-deep .dm-merger-body {
+:deep(.dm-merger-body) {
   padding: 0;
   overflow: hidden;
   display: flex;

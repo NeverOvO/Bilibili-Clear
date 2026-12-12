@@ -161,7 +161,11 @@ function onFullWinClose(giftBtn0: Element, originGiftBtnParent: Element) {
 // 每当全屏模式切换时执行操作
 function doOnFullWinToggle(giftBtn0: Element, originGiftBtnParent: Element): StopObservingCallback {
   return observeFullWinToggle(isStarted => {
-    isStarted ? onFullWinStart(giftBtn0) : onFullWinClose(giftBtn0, originGiftBtnParent)
+    if (isStarted) {
+      onFullWinStart(giftBtn0)
+    } else {
+      onFullWinClose(giftBtn0, originGiftBtnParent)
+    }
   })
 }
 

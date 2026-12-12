@@ -29,7 +29,9 @@ const startRecording = (container: HTMLElement, callback: DanmakuRecordCallback)
           }
           danmaku.text = node.textContent || ''
           danmaku.reuse = true
-          callback.added && callback.added(danmaku)
+          if (callback.added) {
+            callback.added(danmaku)
+          }
           return
         }
         if (!(node instanceof HTMLElement)) {
@@ -37,7 +39,9 @@ const startRecording = (container: HTMLElement, callback: DanmakuRecordCallback)
         }
         const danmaku = parseDanmakuRecord(node)
         recordedDanmakus.push(danmaku)
-        callback.added && callback.added(danmaku)
+        if (callback.added) {
+          callback.added(danmaku)
+        }
       })
       record.removedNodes.forEach(node => {
         if (!(node instanceof HTMLElement)) {
@@ -46,7 +50,9 @@ const startRecording = (container: HTMLElement, callback: DanmakuRecordCallback)
         const index = recordedDanmakus.findIndex(d => d.element === node)
         if (index !== -1) {
           const [danmaku] = recordedDanmakus.splice(index, 1)
-          callback.removed && callback.removed(danmaku)
+          if (callback.removed) {
+            callback.removed(danmaku)
+          }
         }
       })
     })

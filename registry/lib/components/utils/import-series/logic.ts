@@ -18,7 +18,7 @@ const importSeries = async (sid, uid, csrf) => {
   )
 
   // 创建收藏夹，获取新收藏夹id
-  let favId = 0
+  let favId
   for (;;) {
     const response = await fetch('https://api.bilibili.com/x/v3/fav/folder/add', {
       method: 'POST',

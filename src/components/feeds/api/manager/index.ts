@@ -12,7 +12,7 @@ export const isV2Feeds = () => {
   if (matchUrlPattern(opusUrlPattern)) {
     return true
   }
-  const hasCookieValue = parseInt(getCookieValue('hit-dyn-v2')) > 0
+  const hasCookieValue = parseInt(getCookieValue('hit-dyn-v2'), 10) > 0
   if (!hasCookieValue) {
     return false
   }

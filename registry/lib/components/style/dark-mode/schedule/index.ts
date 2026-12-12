@@ -73,7 +73,7 @@ class ScheduleTime {
     return `${this.hour.toString().padStart(2, '0')}:${this.minute.toString().padStart(2, '0')}`
   }
   static validatePart(text: string) {
-    const number = parseInt(text)
+    const number = parseInt(text, 10)
     if (!Number.isNaN(number) && number >= 0 && number <= 59) {
       return number
     }
@@ -126,7 +126,7 @@ const checkTime = (settings: ComponentSettings<Options>) => {
   if (darkModeSettings.enabled !== useDarkMode) {
     darkModeSettings.enabled = useDarkMode
   }
-  let timeout = 0
+  let timeout
   if (useDarkMode) {
     timeout = ScheduleTime.millisecondsBefore(end)
   } else {

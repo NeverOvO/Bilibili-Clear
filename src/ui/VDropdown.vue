@@ -119,7 +119,7 @@ export default Vue.extend({
   },
   methods: {
     selectItem(item: any) {
-      let isChanged = false
+      let isChanged
       if (item && this.value && this.keyMapper) {
         isChanged = this.keyMapper(item) !== this.keyMapper(this.value)
       } else {
@@ -176,7 +176,9 @@ export default Vue.extend({
     }
     &:active,
     &:focus-within {
-      box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+      box-shadow:
+        0 0 0 1px var(--theme-color),
+        0 0 0 3px var(--theme-color-20);
     }
   }
   .dropdown-popup {

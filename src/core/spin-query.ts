@@ -131,7 +131,7 @@ export const select = <T = Element>(query: string | (() => T | null), config?: S
   selectPromise(
     query,
     selector => document.querySelector(selector) as T | null,
-    read => sq(read, present, config),
+    read => sq<T>(read, present, config),
     pollKey('one', config),
   )
 
@@ -140,7 +140,7 @@ export const selectLazy = <T = Element>(query: string | (() => T | null)) =>
   selectPromise(
     query,
     selector => document.querySelector(selector) as T | null,
-    read => waitForMutation(read, present) as Promise<T>,
+    read => waitForMutation<T>(read, present),
     'lazy',
   )
 
@@ -152,7 +152,7 @@ export const selectAll = <T extends { length: number } = Element[]>(
   selectPromise(
     query,
     selector => Array.from(document.querySelectorAll(selector)) as unknown as T,
-    async read => (await sq(read, nonEmpty, config)) ?? ([] as unknown as T),
+    async read => (await sq<T>(read, nonEmpty, config)) ?? ([] as unknown as T),
     pollKey('all', config),
   )
 
@@ -163,7 +163,7 @@ export const selectAllLazy = <T extends { length: number } = Element[]>(
   selectPromise(
     query,
     selector => Array.from(document.querySelectorAll(selector)) as unknown as T,
-    read => waitForMutation(read, nonEmpty),
+    read => waitForMutation<T>(read, nonEmpty),
     'lazy-all',
   )
 

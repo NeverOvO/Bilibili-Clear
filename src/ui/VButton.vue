@@ -48,7 +48,9 @@ export default Vue.extend({
 .be-button {
   outline: none !important;
   line-height: normal;
-  transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
   background-color: #8882;
   color: black;
   border: none;
@@ -106,7 +108,9 @@ export default Vue.extend({
       background-color: #8884;
     }
     &:focus-within {
-      box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+      box-shadow:
+        0 0 0 1px var(--theme-color),
+        0 0 0 3px var(--theme-color-20);
     }
     &.transparent {
       &:hover,
@@ -119,7 +123,9 @@ export default Vue.extend({
         box-shadow: 0 0 0 1px var(--theme-color);
       }
       &:focus-within {
-        box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+        box-shadow:
+          0 0 0 1px var(--theme-color),
+          0 0 0 3px var(--theme-color-20);
       }
       &:hover,
       &:focus-within {
@@ -134,7 +140,9 @@ export default Vue.extend({
       &:active,
       &:focus-within {
         background-color: #fff;
-        box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+        box-shadow:
+          0 0 0 1px var(--theme-color),
+          0 0 0 3px var(--theme-color-20);
       }
     }
     body.dark &.light {
@@ -145,7 +153,9 @@ export default Vue.extend({
       &:active,
       &:focus-within {
         background-color: var(--be-color-button-bg, #333);
-        box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+        box-shadow:
+          0 0 0 1px var(--theme-color),
+          0 0 0 3px var(--theme-color-20);
       }
     }
   }

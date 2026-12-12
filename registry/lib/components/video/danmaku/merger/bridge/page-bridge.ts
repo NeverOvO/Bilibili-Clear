@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment, no-underscore-dangle, no-empty, no-empty-function, @typescript-eslint/no-empty-function, no-extend-native, no-loop-func, func-names, @typescript-eslint/no-use-before-define */
+/* eslint-disable @typescript-eslint/ban-ts-comment, no-empty, no-empty-function, @typescript-eslint/no-use-before-define */
 // @ts-nocheck
 export const DM_MERGER_VERSION = '2.2'
 
@@ -23,10 +23,10 @@ function dmMergerPageBridgeMain() {
     if (!target || typeof target !== 'object') {
       return false
     }
-    let listStore = null
-    let danmakuStore = null
-    let mpdStore = null
-    let configStore = null
+    let listStore
+    let danmakuStore
+    let mpdStore
+    let configStore
     if (target.tag === 'DmListStore' && typeof target.appendDm === 'function') {
       listStore = target
       danmakuStore = target.danmakuStore || w.__dmMergerStores?.danmakuStore || null
@@ -55,7 +55,7 @@ function dmMergerPageBridgeMain() {
           detail: { from: from || 'unknown', allDm: listStore.allDm?.length },
         }),
       )
-    } catch (x) {}
+    } catch {}
     if (typeof w.__dmMergerUninstallCallHook === 'function') {
       w.__dmMergerUninstallCallHook()
     }
@@ -71,10 +71,10 @@ function dmMergerPageBridgeMain() {
     if (typeof core === 'function') {
       try {
         core = core.call(p)
-      } catch (x) {
+      } catch {
         try {
           core = core()
-        } catch (y) {
+        } catch {
           core = null
         }
       }
@@ -97,7 +97,7 @@ function dmMergerPageBridgeMain() {
   const scanFiberForStore = () => {
     try {
       // 不要在捕获阶段调用 openTabList：会反复展开弹幕列表，导致刚加载时无法折叠
-    } catch (x) {}
+    } catch {}
     const seeds = [
       document.querySelector('.dm-info-row'),
       document.querySelector('.bui-long-list-list'),
@@ -191,7 +191,7 @@ function dmMergerPageBridgeMain() {
             wpRequire = r
           },
         ])
-      } catch (x) {}
+      } catch {}
       if (wpRequire) {
         break
       }
@@ -221,7 +221,7 @@ function dmMergerPageBridgeMain() {
             cls.prototype.__dmMergerPatched = true
             patched++
           }
-        } catch (x) {}
+        } catch {}
       }
     }
     if (wpRequire?.c) {
@@ -238,7 +238,7 @@ function dmMergerPageBridgeMain() {
               }
             }
           }
-        } catch (x) {}
+        } catch {}
         if (w.__dmMergerStores?.dmListStore) {
           break
         }
@@ -290,7 +290,7 @@ function dmMergerPageBridgeMain() {
           if (v && typeof v === 'object') {
             queue.push({ o: v, d: d + 1 })
           }
-        } catch (x) {}
+        } catch {}
       }
     }
     return scanFiberForStore()
@@ -326,7 +326,7 @@ function dmMergerPageBridgeMain() {
     ].forEach(ev => {
       try {
         p.on(ev, onCapture)
-      } catch (x) {}
+      } catch {}
     })
   }
 
@@ -365,7 +365,7 @@ function dmMergerPageBridgeMain() {
             captureStores(thisArg, 'call-hook-DmListStore')
           }
         }
-      } catch (x) {}
+      } catch {}
       return callHookRestore.apply(this, [thisArg, ...args])
     }
     setTimeout(uninstallCallHook, ttlMs || 30000)
@@ -396,25 +396,25 @@ function dmMergerPageBridgeMain() {
       const t = Math.max(0, saved.time)
       try {
         p.seek(t)
-      } catch (x) {}
+      } catch {}
       if (v) {
         try {
           v.currentTime = t
-        } catch (x) {}
+        } catch {}
         if (saved.paused) {
           try {
             v.pause()
-          } catch (x) {}
+          } catch {}
           try {
             p.pause?.()
-          } catch (x) {}
+          } catch {}
         } else {
           try {
             p.play?.()
-          } catch (x) {}
+          } catch {}
           try {
             v.play().catch(() => {})
-          } catch (x) {}
+          } catch {}
         }
       }
     }
@@ -428,7 +428,7 @@ function dmMergerPageBridgeMain() {
         }
         try {
           p.seek(t)
-        } catch (x) {}
+        } catch {}
         await new Promise(r => setTimeout(r, 900))
         w.__dmMergerResolveStores()
         scanPlayerForStore()
@@ -490,7 +490,7 @@ function dmMergerPageBridgeMain() {
         scanPlayerForStore()
         hookPlayerEventsOnce()
       }
-    } catch (x) {}
+    } catch {}
   }
 
   const startDeferredWatcher = () => {
@@ -547,7 +547,7 @@ export const injectPageBridge = (pageWin: () => Window) => {
   }
   try {
     injectByBlob()
-  } catch (e) {
+  } catch {
     injectInline()
   }
 }

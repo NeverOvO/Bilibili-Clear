@@ -14,7 +14,7 @@ export const autoMatchMedal = async () => {
   if (!match) {
     return
   }
-  const roomID = parseInt(match[2])
+  const roomID = parseInt(match[2], 10)
   if (Number.isNaN(roomID)) {
     console.warn('roomID not found')
     return

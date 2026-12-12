@@ -71,8 +71,8 @@ export const imageResolution = async (
       return
     }
     const [, currentWidth, , currentHeight] = match
-    const lastWidth = parseInt(element.getAttribute('data-resolution-width') || '0')
-    if (parseInt(currentWidth) >= lastWidth && lastWidth !== 0) {
+    const lastWidth = parseInt(element.getAttribute('data-resolution-width') || '0', 10)
+    if (parseInt(currentWidth, 10) >= lastWidth && lastWidth !== 0) {
       return
     }
 
@@ -101,12 +101,12 @@ export const imageResolution = async (
       return value.replace(resizeRegex, `@${newWidth}w_${newHeight}h`)
     }
     if (currentHeight !== undefined) {
-      const newWidth = resolutionHandler.getWidth(parseInt(currentWidth), element)
-      const newHeight = resolutionHandler.getHeight(parseInt(currentHeight), element)
+      const newWidth = resolutionHandler.getWidth(parseInt(currentWidth, 10), element)
+      const newHeight = resolutionHandler.getHeight(parseInt(currentHeight, 10), element)
       element.setAttribute('data-resolution-width', newWidth.toString())
       setValue(element, getReplacedValue(newWidth, newHeight))
     } else {
-      const newWidth = resolutionHandler.getWidth(parseInt(currentWidth), element)
+      const newWidth = resolutionHandler.getWidth(parseInt(currentWidth, 10), element)
       element.setAttribute('data-resolution-width', newWidth.toString())
       setValue(element, getReplacedValue(newWidth))
     }

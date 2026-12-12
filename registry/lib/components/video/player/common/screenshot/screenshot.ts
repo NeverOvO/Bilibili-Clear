@@ -70,7 +70,7 @@ export class Screenshot {
         this.blob = blob
         this.url = URL.createObjectURL(blob)
       }, this.mimeType)
-    } catch (error) {
+    } catch {
       logError(
         '视频截图失败: 操作被浏览器阻止. 这通常发生于电影的试看片段, 请在正片尝试使用截图功能.',
       )

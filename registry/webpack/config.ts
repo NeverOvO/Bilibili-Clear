@@ -16,7 +16,7 @@ export const buildByEntry = (params: {
   // }
   const { src, type, entry, mode = 'production' } = params
   const id = getId(src, entry)
-  const defaultConfig = getDefaultConfig(path.resolve('./registry/lib/'))
+  const defaultConfig = getDefaultConfig()
   const config: Configuration = {
     ...defaultConfig,
     mode,

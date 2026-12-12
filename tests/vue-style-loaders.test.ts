@@ -37,7 +37,13 @@ test('real Vue compilation has no style export warnings and retains script, glob
                 resourceQuery: /module/,
                 use: [
                   styleLoader,
-                  { loader: 'css-loader', options: { esModule: false, modules: true } },
+                  {
+                    loader: 'css-loader',
+                    options: {
+                      esModule: false,
+                      modules: { localIdentName: 'fixture-[local]-[hash:hex:8]' },
+                    },
+                  },
                 ],
               },
               { use: [styleLoader, ...cssStyleLoaders] },
@@ -45,9 +51,7 @@ test('real Vue compilation has no style export warnings and retains script, glob
           },
           {
             test: /\.vue$/,
-            use: [
-              { loader: require.resolve('vue-loader'), options: { hotReload: false } },
-            ],
+            use: [{ loader: require.resolve('vue-loader'), options: { hotReload: false } }],
           },
         ],
       },
@@ -105,7 +109,10 @@ test('real Vue compilation has no style export warnings and retains script, glob
     assert.equal(component.name, 'StyleFixture')
     assert.match(component.__scopeId, /^data-v-/)
     const { badge } = component.__cssModules.$style
-    assert.ok(badge && css.includes(badge))
+    assert.ok(
+      badge && css.includes(badge),
+      JSON.stringify({ css, modules: component.__cssModules }),
+    )
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

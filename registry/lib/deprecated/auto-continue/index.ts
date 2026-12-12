@@ -49,11 +49,11 @@ const entry: ComponentEntry<Options> = async ({ settings }) => {
       const historyTime = match[0].split(':')
       const time = (() => {
         if (historyTime.length === 3) {
-          const [hour, minute, second] = historyTime.map(it => parseInt(it))
+          const [hour, minute, second] = historyTime.map(it => parseInt(it, 10))
           return hour * 60 * 60 + minute * 60 + second
         }
         if (historyTime.length === 2) {
-          const [minute, second] = historyTime.map(it => parseInt(it))
+          const [minute, second] = historyTime.map(it => parseInt(it, 10))
           return minute * 60 + second
         }
 

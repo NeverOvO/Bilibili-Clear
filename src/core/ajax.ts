@@ -7,7 +7,7 @@ const defaultTimeout = (responseType?: string) =>
 const isSuccessStatus = (status: number) => status >= 200 && status < 300
 const requestError = (reason: string, url: string, status = 0) => {
   // Query strings can contain user data or access credentials.
-  let source = ''
+  let source
   try {
     if (!url) {
       throw new Error('Unknown request URL')

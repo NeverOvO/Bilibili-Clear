@@ -14,7 +14,7 @@ export class CommentAreaV3 extends CommentArea {
   protected static MenuItemConfigSymbol = Symbol.for('CommentAreaV3.MenuItemConfigSymbol')
   protected static getLitData(entry: ShadowDomEntry) {
     const host = entry.element as HTMLElement & { __data: any }
-    // eslint-disable-next-line no-underscore-dangle
+
     return host.__data
   }
 

@@ -94,7 +94,7 @@ export const prepareEarly = () => {
   unsafeWindow.fetch = new Proxy(originalFetch, {
     apply(target, thisArg, args) {
       const input = args[0]
-      const url = typeof input === 'string' ? input : input?.url ?? input?.href
+      const url = typeof input === 'string' ? input : (input?.url ?? input?.href)
       if (typeof url !== 'string' || !url.includes('/x/relation/')) {
         return target.apply(thisArg, args)
       }
@@ -124,7 +124,9 @@ export const prepareEarly = () => {
                 }
                 list.forEach(user => {
                   if (typeof user.mid === 'number' && typeof user.mtime === 'number') {
-                    const label = urlObj.pathname.includes('/fans') ? 'Ta 关注你的时间' : '你关注 Ta 的时间'
+                    const label = urlObj.pathname.includes('/fans')
+                      ? 'Ta 关注你的时间'
+                      : '你关注 Ta 的时间'
                     midMap[user.mid] = { mtime: user.mtime, label }
                     const dateStr = new Date(user.mtime * 1000).toLocaleString()
                     insertFollowTimeToCard(user.mid, dateStr, label)

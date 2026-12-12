@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle */
 export const VNodeTargets = Symbol.for('VNodeTargets')
 export interface HTMLElementWithVue extends HTMLElement {
   _vnode?: any

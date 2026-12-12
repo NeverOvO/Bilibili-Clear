@@ -18,7 +18,7 @@ export const component = defineComponentMetadata({
       }
       listener = async () => {
         const list = await getWatchlaterList()
-        if (list.includes(parseInt(aid))) {
+        if (list.includes(parseInt(aid, 10))) {
           await toggleWatchlater(aid)
         }
       }

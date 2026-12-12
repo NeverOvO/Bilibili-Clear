@@ -1,4 +1,4 @@
-/* eslint-disable no-underscore-dangle, @typescript-eslint/no-use-before-define */
+/* eslint-disable @typescript-eslint/no-use-before-define */
 /**
  * 合并弹幕 tip：复用原生胶囊，仅保留「复制 + 时停」。
  * - 普通合并弹幕：不抢定位，等原生 tip 弹出后只改按钮

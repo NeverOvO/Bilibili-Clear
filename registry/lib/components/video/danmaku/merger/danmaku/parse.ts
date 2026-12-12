@@ -33,11 +33,11 @@ export function parseDanmakuXml(xml: string): ParsedDanmakuItem[] {
     const p = pAttr.split(',')
     danmakuList.push({
       time: parseFloat(p[0]),
-      type: parseInt(p[1]),
-      color: parseInt(p[3]),
+      type: parseInt(p[1], 10),
+      color: parseInt(p[3], 10),
       text: entry.textContent,
-      size: parseInt(p[2]),
-      date: parseInt(p[4]),
+      size: parseInt(p[2], 10),
+      date: parseInt(p[4], 10),
       uid: p[6],
       dmid: p[7],
     })

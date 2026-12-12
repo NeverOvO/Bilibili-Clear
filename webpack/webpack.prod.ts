@@ -3,7 +3,7 @@ import { getBanner, getDefaultConfig } from './webpack.config'
 import previewConfig from './webpack.dev'
 import mainMeta from '../src/client/bilibili-evolved.meta.json'
 
-const mainConfig = Object.assign(getDefaultConfig(), {
+const mainConfig = Object.assign(getDefaultConfig(undefined, false), {
   mode: 'production',
   entry: './src/client/bilibili-evolved.ts',
   output: {

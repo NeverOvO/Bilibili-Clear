@@ -339,7 +339,7 @@ export default Vue.extend({
       }
     },
     aliasByCanonical(): Record<string, string[]> {
-      this.namespaceStateVersion
+      void this.namespaceStateVersion
       const result: Record<string, string[]> = {}
       for (const { alias, canonical } of parseRbvpAliases(rbvpOptions.rulesText)) {
         if (!result[canonical]) {
@@ -350,7 +350,7 @@ export default Vue.extend({
       return result
     },
     namespaceItems(): RBVPNamespaceItem[] {
-      this.namespaceStateVersion
+      void this.namespaceStateVersion
       return Object.entries(rbvpNamespaces).map(([name, provider]) => ({
         name: provider.primaryName || name,
         provider,
@@ -827,7 +827,9 @@ export default Vue.extend({
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -955,7 +957,10 @@ export default Vue.extend({
   color: inherit;
   padding: 8px 10px;
   font: inherit;
-  transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out, background-color 0.2s ease-out;
+  transition:
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out,
+    background-color 0.2s ease-out;
 
   @extend %rbvp-dark-input-bg;
 

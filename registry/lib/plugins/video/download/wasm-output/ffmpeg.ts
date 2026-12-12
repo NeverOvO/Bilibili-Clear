@@ -74,7 +74,9 @@ export class FFmpeg {
 
     return new Promise((resolve, reject) => {
       const id = messageId()
-      this.#worker && this.#worker.postMessage({ id, type, data }, trans)
+      if (this.#worker) {
+        this.#worker.postMessage({ id, type, data }, trans)
+      }
       this.#resolves[id] = resolve
       this.#rejects[id] = reject
 

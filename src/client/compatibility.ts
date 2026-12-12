@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle */
 import { contentLoaded, fullyLoaded } from '@/core/life-cycle'
 import { select } from '@/core/spin-query'
 import { setupContainerQueryFeatureDetection } from '@/core/container-query'

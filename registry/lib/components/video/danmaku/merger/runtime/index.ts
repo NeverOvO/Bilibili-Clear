@@ -18,7 +18,7 @@ import {
   readDmidFromContext,
   resolveSourceIdByText,
 } from '../time-stop/source-id'
-/* eslint-disable no-underscore-dangle */
+
 import {
   extractBvid,
   formatDurationShort,
@@ -589,7 +589,7 @@ export const initDanmakuMerger = (): MergerCleanup => {
       const videoId = engine.getCurrentVideoId()
       const storeKey = `dm_merger_store_${videoId}`
       const storedRaw = readMergerSessionRaw(videoId)
-      let storedCount = 0
+      let storedCount
       try {
         storedCount = storedRaw ? (JSON.parse(storedRaw) as unknown[]).length : 0
       } catch {
@@ -599,8 +599,7 @@ export const initDanmakuMerger = (): MergerCleanup => {
       const allSources = engine.getSources()
       const activeMap = engine.getActiveSources()
       const stores = pageWin().__dmMergerStores as
-        | { dmListStore?: { allDm?: Array<{ dmid?: string }> } }
-        | undefined
+        { dmListStore?: { allDm?: Array<{ dmid?: string }> } } | undefined
       const allDm = stores?.dmListStore?.allDm
       const mergedListLen = Array.isArray(allDm)
         ? allDm.filter(item => String(item?.dmid || '').startsWith('dmmerger_')).length

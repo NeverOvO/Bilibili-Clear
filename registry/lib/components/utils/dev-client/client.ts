@@ -18,7 +18,7 @@ const handleSocketMessage = (event: MessageEvent, callback: (payload: Payload) =
     const payload: Payload = JSON.parse(data)
     console.log('接收信息', payload)
     callback(payload)
-  } catch (error) {
+  } catch {
     console.error('无效信息', data)
   }
 }

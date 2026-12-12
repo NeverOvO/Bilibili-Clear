@@ -32,10 +32,10 @@ export class XmlDanmaku extends Danmaku {
       fontSize,
       color,
     })
-    this.timeStamp = parseInt(timeStamp)
-    this.pool = parseInt(pool)
+    this.timeStamp = parseInt(timeStamp, 10)
+    this.pool = parseInt(pool, 10)
     this.userHash = userHash
-    this.rowId = parseInt(rowId)
+    this.rowId = parseInt(rowId, 10)
     this.pDataArray = [time, type, fontSize, color, timeStamp, pool, userHash, rowId]
   }
   text() {

@@ -59,7 +59,7 @@ export class Translator {
   static walk(rootElement: Node, action: (node: Node) => void) {
     const walker = document.createNodeIterator(
       rootElement,
-      // eslint-disable-next-line no-bitwise
+
       NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
     )
     let node = walker.nextNode()

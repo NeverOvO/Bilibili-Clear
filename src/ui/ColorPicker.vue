@@ -231,7 +231,6 @@ export default Vue.extend({
     color: {
       type: String,
       default: '#000000',
-      required: true,
     },
     size: {
       type: Number,
@@ -304,7 +303,7 @@ export default Vue.extend({
       try {
         const newColor = new Color(normalized, 'hex')
         this.wrapper.color = newColor
-      } catch (error) {
+      } catch {
         // Do nothing
       }
     },

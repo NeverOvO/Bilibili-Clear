@@ -1,18 +1,13 @@
 <template>
   <div class="comment-content-replace-extra-options">
     <div class="comment-content-replace-rows">
-      <template v-for="(row, index) of rows">
+      <template v-for="(row, index) of rows" :key="row.key">
         <ContentReplaceRow
-          :key="row.key"
           :row="row"
           @change="handleRowChange(row, $event)"
           @delete="handleRowDelete(row)"
         />
-        <div
-          v-if="index < rows.length - 1"
-          :key="row.key"
-          class="comment-content-replace-separator"
-        ></div>
+        <div v-if="index < rows.length - 1" class="comment-content-replace-separator"></div>
       </template>
     </div>
     <VButton class="comment-content-replace-add-row" @click="handleRowAdd">
@@ -22,6 +17,7 @@
   </div>
 </template>
 <script lang="ts">
+import { defineComponent } from 'vue'
 import { getComponentSettings } from '@/core/settings'
 import { deleteValue } from '@/core/utils'
 import { VButton, VIcon } from '@/ui'
@@ -30,7 +26,8 @@ import { CommentContentReplaceRow } from './row'
 import ContentReplaceRow from './ContentReplaceRow.vue'
 
 const { options } = getComponentSettings<CommentContentReplaceOptions>('commentContentReplace')
-export default Vue.extend({
+export default defineComponent({
+  compatConfig: { MODE: 3 },
   components: {
     ContentReplaceRow,
     VButton,

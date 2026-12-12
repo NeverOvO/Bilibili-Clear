@@ -86,7 +86,7 @@ const createCodeSandbox = (): CodeSandbox => {
     set: (_, p, v) => !injection.has(p) && (window[p as string] = v),
   })
   const codeKey = 'BILIBILI_EVOLVED_LOAD_FEATURE_CODE_CODE_KEY_3B63D912__'
-  // eslint-disable-next-line no-new-func
+
   const fn = Function(
     'window',
     `with (window) {
@@ -131,7 +131,7 @@ let staticCodeSandbox: CodeSandbox | undefined
  * 代码包含语法错误或代码执行时产生了异常
  */
 export const loadFeatureCode = (code: string): unknown => {
-  staticCodeSandbox || (staticCodeSandbox = createCodeSandbox())
+  staticCodeSandbox ||= createCodeSandbox()
   const [exported, returned] = staticCodeSandbox.run(code)
   return exported || returned
 }

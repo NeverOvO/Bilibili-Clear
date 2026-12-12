@@ -3,18 +3,18 @@
 <template>
   <div class="switch-options-min">
     <div class="switch-options-min-grid">
-      <component
-        :is="options.radio ? 'RadioButton' : 'CheckBox'"
-        v-for="name of Object.keys(options.switches)"
-        :key="name"
-        :class="{ dim: !(Number(componentOptions[name]) ^ Number(isDimAtChecked)) }"
-        v-bind="mergedSwitchProps"
-        :checked="componentOptions[name]"
-        @change="componentOptions[name] = $event"
-      >
-        <!-- dim 这里原来的写法在使用 export default defineComponent 的情况下会报错，虽然能运行，但还是改了改 -->
-        {{ options.switches[name].displayName }}
-      </component>
+      <template v-for="name of Object.keys(options.switches)" :key="name">
+        <component
+          v-bind="mergedSwitchProps"
+          :is="options.radio ? 'RadioButton' : 'CheckBox'"
+          :class="{ dim: !(Number(componentOptions[name]) ^ Number(isDimAtChecked)) }"
+          :checked="componentOptions[name]"
+          @change="componentOptions[name] = $event"
+        >
+          <!-- dim 这里原来的写法在使用 export default defineComponent 的情况下会报错，虽然能运行，但还是改了改 -->
+          {{ options.switches[name].displayName }}
+        </component>
+      </template>
     </div>
   </div>
 </template>
@@ -26,6 +26,7 @@ import { getComponentSettings } from '@/core/settings'
 
 export default defineComponent({
   name: 'SwitchOptionsMin',
+  compatConfig: { MODE: 3 },
 
   components: {
     CheckBox,

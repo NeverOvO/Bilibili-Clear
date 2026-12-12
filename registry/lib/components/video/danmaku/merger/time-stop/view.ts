@@ -1,4 +1,4 @@
-/* eslint-disable no-underscore-dangle, @typescript-eslint/no-use-before-define, @typescript-eslint/no-unused-vars */
+/* eslint-disable @typescript-eslint/no-use-before-define, @typescript-eslint/no-unused-vars */
 import type { PinnedDanmakuRef, TimeStopDeps } from './types'
 import { parseSourceIdFromDmid, readDmidFromContext } from './source-id'
 

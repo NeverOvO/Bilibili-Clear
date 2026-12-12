@@ -54,7 +54,6 @@ export class RuntimeLibrary<LibraryType> implements PromiseLike<LibraryType> {
         await this.checkIntegrity(code)
         ;(function runEval() {
           return eval(code)
-          // eslint-disable-next-line no-extra-bind
         }).bind(window)()
         const library = getModule(window)
         if (library === undefined || library === null) {

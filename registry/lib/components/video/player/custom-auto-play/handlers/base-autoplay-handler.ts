@@ -91,7 +91,7 @@ export abstract class BaseAutoplayHandler {
     return this.getSequentialNumberString()
       .replace(/[（）()]/g, '')
       .split('/')
-      .map(it => parseInt(it))
+      .map(it => parseInt(it, 10))
   }
 
   /** 是否最后1P视频 */

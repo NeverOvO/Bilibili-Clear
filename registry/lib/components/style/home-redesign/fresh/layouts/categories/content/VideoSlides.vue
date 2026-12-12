@@ -193,8 +193,8 @@ export default Vue.extend({
   @include card(12px);
   @include v-stretch(var(--cover-padding));
   --main-info-padding: calc(
-    var(--main-padding-y) + var(--main-cover-height) - var(--other-cover-height) -
-      var(--cover-padding)
+    var(--main-padding-y) +
+      var(--main-cover-height) - var(--other-cover-height) - var(--cover-padding)
   );
   position: relative;
   overflow: hidden;

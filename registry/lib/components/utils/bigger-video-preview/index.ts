@@ -44,7 +44,7 @@ const entry: ComponentEntry = async ({ metadata: { name }, settings }) => {
    */
   const updatePreviewTimeLimit = (movingDom: Element) => {
     // B 站定义的名称，屏蔽 ESLint 规则
-    // eslint-disable-next-line no-underscore-dangle
+
     const inlinePlayer = (movingDom as InlinePlayerContainer).__INLINE_PLAYER__
     if (inlinePlayer?.config) {
       inlinePlayer.config.duration = previewDuration

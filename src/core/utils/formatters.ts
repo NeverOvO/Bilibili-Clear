@@ -29,7 +29,7 @@ export const parseDuration = (durationText: string) => {
   let result = 0
   parts.forEach((part, index) => {
     const isLastPart = index === parts.length - 1
-    const partNumber = isLastPart ? parseFloat(part) : parseInt(part)
+    const partNumber = isLastPart ? parseFloat(part) : parseInt(part, 10)
     if (Number.isNaN(partNumber)) {
       return
     }
@@ -68,7 +68,7 @@ export const parseCount = (countText: string | number) => {
 }
 const formatCountData = (count: number | string) => {
   if (typeof count === 'string') {
-    count = parseInt(count)
+    count = parseInt(count, 10)
   }
   if (count >= 1e8) {
     return {

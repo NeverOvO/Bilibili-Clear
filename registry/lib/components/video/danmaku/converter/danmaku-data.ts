@@ -18,8 +18,8 @@ export class Danmaku {
     this.content = content
     this.time = time
     this.startTime = parseFloat(time)
-    this.type = parseInt(type)
+    this.type = parseInt(type, 10)
     this.fontSize = parseFloat(fontSize)
-    this.color = parseInt(color)
+    this.color = parseInt(color, 10)
   }
 }

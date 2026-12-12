@@ -28,7 +28,7 @@ const parseNumber = (text: string | null) => {
     const converted = text.replace(/[零一二三四五六七八九]/g, char => {
       return `${cnChars.indexOf(char)}`
     })
-    return parseInt(converted)
+    return parseInt(converted, 10)
   }
   if (parts.length === 2) {
     const first = parts[0] === '' ? 1 : cnChars.indexOf(parts[0])
@@ -117,8 +117,8 @@ const getCompactAirborneTime = (text: string) => {
       compactMatch = compactAirborneRegex.exec(text)
       continue
     }
-    const minute = parseInt(raw.slice(0, -2))
-    const second = parseInt(raw.slice(-2))
+    const minute = parseInt(raw.slice(0, -2), 10)
+    const second = parseInt(raw.slice(-2), 10)
     if (second < 60) {
       const time = minute * 60 + second
       if (matchedTime !== null) {

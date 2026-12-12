@@ -8,7 +8,12 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import vueParser from 'vue-eslint-parser'
 
-const migrated = ['registry/lib/components/style/clear-home/**/*.vue']
+const migrated = [
+  'registry/lib/components/style/clear-home/**/*.vue',
+  'src/components/settings-panel/WidgetBoundary.vue',
+  'registry/lib/components/style/custom-font-family/extra-options/SwitchOptionsMin.vue',
+  'registry/lib/components/utils/comments/content-replace/settings/ExtraOptions.vue',
+]
 
 export default defineConfig([
   globalIgnores(['**/dist/**', '**/packages/**', '**/typings/**', 'dev/**']),
@@ -65,7 +70,9 @@ export default defineConfig([
       'no-useless-escape': 'off',
       'no-empty-function': ['error', { allow: ['constructors'] }],
       'no-return-assign': ['error', 'except-parens'],
-      radix: ['error', 'as-needed'],
+      radix: ['error', 'always'],
+      // Mutually dependent cleanup callbacks read these bindings before initialization.
+      'prefer-const': ['error', { ignoreReadBeforeAssign: true }],
       'prefer-destructuring': [
         'error',
         {

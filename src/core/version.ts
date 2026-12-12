@@ -71,7 +71,7 @@ export const isFeatureAcceptable = async (feature: FeatureBase | string) => {
     const currentVersion = new Version(currentVersionText)
     const requiredVersion = new Version(requiredVersionText)
     return currentVersion.equals(requiredVersion) || currentVersion.greaterThan(requiredVersion)
-  } catch (error) {
+  } catch {
     console.warn('check failed, feature =', feature)
     // Invalid compatibility metadata must not bypass the installation boundary.
     return false

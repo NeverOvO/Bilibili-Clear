@@ -172,7 +172,7 @@ const getFallbackTestVideoInfo = () =>
     aid: unsafeWindow.aid,
     cid: unsafeWindow.cid,
     title: getFriendlyTitle(true),
-  } as DownloadVideoInputItem)
+  }) as DownloadVideoInputItem
 
 const DEFAULT_AUDIO_TRACK = { name: '', displayName: '原声' }
 

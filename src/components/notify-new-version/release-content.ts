@@ -7,7 +7,7 @@ export const getReleaseContent = async (version: string) => {
     const result = JSON.parse(await monkey({ url: api }))
     const content = result?.body ?? ''
     return marked(content as string)
-  } catch (error) {
+  } catch {
     return '版本说明暂时无法获取，可通过下方的查看详情打开项目发布页。'
   }
 }

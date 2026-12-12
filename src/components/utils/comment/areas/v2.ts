@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle */
 import { childList } from '@/core/observer'
 import { CommentItem } from '../comment-item'
 import { DomCommentArea } from './dom'

@@ -11,7 +11,6 @@ const observeAlbum = async (node: Element) => {
     albumList.querySelectorAll('.album-card').forEach(e => {
       const pubTimeElement = e.querySelector('.album-pub-time')
 
-      // eslint-disable-next-line no-underscore-dangle
       const time = (e as any).__vue__.item.ctime
 
       if (time !== undefined) {

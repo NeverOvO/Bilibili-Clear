@@ -431,10 +431,11 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       },
     })
 
-    this.currentSpeedValue &&
+    if (this.currentSpeedValue) {
       requestIdleCallback(() => {
         this.setVideoSpeed(this.currentSpeedValue, 1000)
       })
+    }
   }
 
   protected async forceVideoSpeedWithUpdateStyle(value: number) {

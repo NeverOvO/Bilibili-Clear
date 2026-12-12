@@ -106,10 +106,7 @@ export const stop = async () => {
 export const next = async (seeingBad?: boolean, autoReload?: boolean) => {
   dialog?.close()
   scopedConsole?.log(
-    `next - 当前工作状态：${
-      // eslint-disable-next-line no-nested-ternary
-      seeingBad == null ? '未知' : seeingBad ? '异常' : '正常'
-    }`,
+    `next - 当前工作状态：${seeingBad == null ? '未知' : seeingBad ? '异常' : '正常'}`,
   )
   const { done, value } = bisectorGenerator.next(seeingBad)
   if (done) {

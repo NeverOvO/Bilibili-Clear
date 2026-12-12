@@ -384,12 +384,12 @@ export const createMergerVueHost = (deps: MergerVueHostDeps): MergerVueHostCtrl 
       const pages = searchState.expandedPages[bvid]
       if (pages) {
         Vue.set(
-          searchVm.$data.expandedPages,
+          searchVm.expandedPages,
           bvid,
           pages.map(page => ({ ...page })),
         )
       } else {
-        Vue.delete(searchVm.$data.expandedPages, bvid)
+        Vue.delete(searchVm.expandedPages, bvid)
       }
       return
     }
@@ -883,6 +883,7 @@ export const createMergerVueHost = (deps: MergerVueHostDeps): MergerVueHostCtrl 
                   /不存在|已删除|404|62002|不可见/i.test(msg)
                     ? '视频不存在或已删除，且缺少 cid 无法兜底'
                     : msg || '获取视频信息失败',
+                  { cause: viewErr },
                 )
               }
               workingTask.fetchNotice = '视频不存在或已删除，将尝试历史弹幕兜底'

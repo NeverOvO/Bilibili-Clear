@@ -40,9 +40,9 @@
           </UpInfo>
           <div class="compact-rank-list-card-stats">
             <VIcon icon="play" :size="16" />
-            {{ video.playCount | formatCount }}
+            {{ formatCount(video.playCount) }}
             <VIcon icon="danmaku" :size="16" />
-            {{ video.danmakuCount | formatCount }}
+            {{ formatCount(video.danmakuCount) }}
           </div>
         </div>
       </a>
@@ -66,9 +66,6 @@ export default Vue.extend({
     VLoading,
     VEmpty,
     VButton,
-  },
-  filters: {
-    formatCount,
   },
   mixins: [
     requestMixin({ requestMethod: getJsonWithCredentials }),
@@ -107,6 +104,7 @@ export default Vue.extend({
     cleanUpScrollMask(this.$el)
   },
   methods: {
+    formatCount,
     async setupIntersection() {
       await this.$nextTick()
       console.log(this.$refs.cards)

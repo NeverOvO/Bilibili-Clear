@@ -71,7 +71,7 @@ export default {
         throw new Error(`无法获取 Room ID: ${document.URL}`)
       }
       const roomID = lodash.get(json, 'data.roomid', roomIDMatch[1])
-      const socket = new LiveSocket(parseInt(roomID))
+      const socket = new LiveSocket(parseInt(roomID, 10))
       socket.addEventListener('danmaku', (e: CustomEvent<LiveDanmaku>) => {
         if (this.isRecording) {
           console.log(e.detail.content)

@@ -50,7 +50,7 @@ export class PlaylistAutoplayHandler extends BaseAutoplayHandler {
       return null
     }
 
-    const pageFromUrl = Number.parseInt(new URL(document.URL).searchParams.get('p') ?? '1')
+    const pageFromUrl = Number.parseInt(new URL(document.URL).searchParams.get('p') ?? '1', 10)
     const currentPage = Number.isFinite(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1
     return { currentPage, totalPages }
   }

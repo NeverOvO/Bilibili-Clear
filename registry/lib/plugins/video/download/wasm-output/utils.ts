@@ -32,7 +32,7 @@ function parseContentLength(response: Response) {
   // https://github.com/the1812/Bilibili-Evolved/pull/4521#discussion_r1402127375
   return response.headers.get('Content-Encoding')
     ? -1
-    : parseInt(response.headers.get('Content-Length'))
+    : parseInt(response.headers.get('Content-Length'), 10)
 }
 
 export async function httpGet(url: string, onprogress: OnProgress) {
@@ -50,7 +50,7 @@ export async function httpGet(url: string, onprogress: OnProgress) {
   let lastTime = Date.now()
   let lastReceived = 0
   let lastSpeed = 0
-  // eslint-disable-next-line no-constant-condition
+
   while (true) {
     const { done, value } = await reader.read()
     if (done) {
@@ -86,7 +86,7 @@ export async function getContentLength(url: string) {
   try {
     const response = await fetch(url, { method: 'HEAD' })
     return response.ok ? parseContentLength(response) : -1
-  } catch (_) {
+  } catch {
     return -1
   }
 }

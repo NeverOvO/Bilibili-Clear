@@ -15,7 +15,7 @@ export const component = ExtendSpeedComponent.create<Options>({
       displayName: '倍速菜单最大高度',
       defaultValue: 360,
       hidden: true,
-      validator: val => Math.max(parseInt(val), 360) || 360,
+      validator: val => Math.max(parseInt(val, 10), 360) || 360,
     },
     hideScrollbar: {
       displayName: '隐藏滚动条',

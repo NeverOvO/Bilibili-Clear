@@ -92,7 +92,7 @@ export default Vue.extend({
         if (!document.hasFocus() || this.$el.matches(':hover')) {
           return
         }
-        const currentIndex = parseInt(dq(`.${radioClass}:checked`).getAttribute('data-index'))
+        const currentIndex = parseInt(dq(`.${radioClass}:checked`).getAttribute('data-index'), 10)
         let targetIndex: number
         if (currentIndex === this.blackboards.length - 1) {
           targetIndex = 0

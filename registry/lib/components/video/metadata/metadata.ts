@@ -33,8 +33,8 @@ class VideoMetadata {
   bangumi?: BangumiInfo
 
   constructor(aid: string, cid: number | string) {
-    this.aid = parseInt(aid)
-    this.cid = parseInt(<any>cid)
+    this.aid = parseInt(aid, 10)
+    this.cid = parseInt(<any>cid, 10)
     this.basic = new VideoInfo(aid)
   }
 
@@ -58,7 +58,7 @@ class VideoMetadata {
     this.tags.bgm = groupedTags.bgm
 
     if (this.basic.redirectUrl) {
-      const epid = parseInt(this.basic.redirectUrl.match(/ep(\d+)/)?.[1] ?? '')
+      const epid = parseInt(this.basic.redirectUrl.match(/ep(\d+)/)?.[1] ?? '', 10)
       if (epid) {
         this.bangumi = await BangumiInfo.byEpisodeId(epid).fetchInfo()
         if (

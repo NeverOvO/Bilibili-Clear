@@ -17,7 +17,7 @@ const guard = `${componentName}:execute`
 const getOption = () => getComponentSettings<Options>(componentName).options
 
 async function parseFavFolder(rawValue: string) {
-  const id = parseInt(rawValue)
+  const id = parseInt(rawValue, 10)
   if (isNaN(id) || id < 0 || String(id) !== rawValue) {
     throw new Error(`无效的收藏夹ID: ${rawValue}`)
   }
@@ -27,7 +27,7 @@ async function parseFavFolder(rawValue: string) {
   if (code !== 0 || !data) {
     throw new Error(`获取收藏夹失败: ${message}`)
   }
-  if (data.mid !== parseInt(getUID())) {
+  if (data.mid !== parseInt(getUID(), 10)) {
     throw new Error(`只能设置自己创建的收藏夹：${data.title}, ${id}`)
   }
   return { id: data.id, title: data.title }

@@ -118,7 +118,7 @@ export const deai: DocumentEvaluateAllIterable = (
   return {
     [Symbol.iterator]: () => ({
       next: () => {
-        let node = null
+        let node
         do {
           node = xpathResult.iterateNext()
           return node
@@ -152,7 +152,6 @@ export const isBwpVideo = async () => {
     return false
   }
   return (
-    // eslint-disable-next-line no-underscore-dangle
     (unsafeWindow.__ENABLE_WASM_PLAYER__ as boolean) || Boolean(dq('#bilibili-player bwp-video'))
   )
 }
@@ -373,7 +372,7 @@ export const deleteValues = <ItemType>(
   target: ItemType[],
   predicate: (value: ItemType, index: number, obj: ItemType[]) => boolean,
 ) => {
-  let foundDeleteItem = false
+  let foundDeleteItem
   do {
     foundDeleteItem = deleteValue(target, predicate)
   } while (foundDeleteItem)
@@ -617,7 +616,6 @@ export const waitForForeground = (action: () => void) => {
  * @param action 需要在禁止滚动时进行的操作
  */
 export const disableWindowScroll = async (action?: () => unknown | Promise<unknown>) => {
-  // eslint-disable-next-line prefer-arrow-callback
   const restore = createHook(unsafeWindow, 'scrollTo', function hook() {
     return false
   })
@@ -714,6 +712,7 @@ export const simulateClick = (target: EventTarget, eventParams?: PointerEventIni
 
 /** 尝试获取元素对应的 Vue Data (仅适用于 Vue 2 组件) */
 export const getVue2Data = (el: any) =>
-  // eslint-disable-next-line no-underscore-dangle
-  el?.__vue__ ?? el?.parentElement?.__vue__ ?? el?.children?.[0]?.__vue__ ?? el?.__vueParentComponent
-
+  el?.__vue__ ??
+  el?.parentElement?.__vue__ ??
+  el?.children?.[0]?.__vue__ ??
+  el?.__vueParentComponent

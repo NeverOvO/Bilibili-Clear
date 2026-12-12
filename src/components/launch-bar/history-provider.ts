@@ -89,7 +89,7 @@ export const historyProvider: LaunchBarActionProvider = {
           deleteAction: async () => {
             await deleteHistoryItem(it.value)
           },
-        } as LaunchBarAction),
+        }) as LaunchBarAction,
     )
     if (items.length > 0) {
       items.push(clearAction)

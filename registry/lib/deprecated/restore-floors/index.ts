@@ -38,7 +38,7 @@ const restore = async (commentContainer: HTMLElement) => {
   let page = 1
   const pagesElement = dq(commentContainer, '.paging-box .current')
   if (pagesElement !== null) {
-    page = parseInt(pagesElement.textContent)
+    page = parseInt(pagesElement.textContent, 10)
   }
   const json = await getComments(oid, mode, page)
   if (json.code !== 0) {

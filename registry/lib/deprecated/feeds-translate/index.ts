@@ -4,9 +4,8 @@ import { FeedsCard } from '@/components/feeds/api'
 import { feedsUrls } from '@/core/utils/urls'
 
 const entry = async () => {
-  const { default: MachineTranslator } = await import(
-    '@/components/i18n/machine-translator/MachineTranslator.vue'
-  )
+  const { default: MachineTranslator } =
+    await import('@/components/i18n/machine-translator/MachineTranslator.vue')
   const { forEachFeedsCard } = await import('@/components/feeds/api')
 
   const injectButton = (card: FeedsCard) => {

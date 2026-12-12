@@ -12,8 +12,9 @@ export interface StandardizedObserver<T = any> {
 
 export type Observer<T = any> = ((value: T) => void) | StandardizedObserver<T>
 
-export interface PublishContext<T = any, R = T>
-  extends Required<Omit<StandardizedObserver<R>, 'completed'>> {
+export interface PublishContext<T = any, R = T> extends Required<
+  Omit<StandardizedObserver<R>, 'completed'>
+> {
   subscribe?(observer?: Observer<T>): Unsubscribe | undefined
 }
 
@@ -55,7 +56,9 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
       }
       observers.forEach(observer => {
         observer.error?.(err)
-        getGeneralSettings().devMode && console.error(err)
+        if (getGeneralSettings().devMode) {
+          console.error(err)
+        }
       })
       cleanup()
     }
@@ -85,7 +88,9 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
         return
       }
       const teardownLogic = publisher_?.({ next, error, complete })
-      teardownLogic && teardownLogicList.push(teardownLogic)
+      if (teardownLogic) {
+        teardownLogicList.push(teardownLogic)
+      }
       connected = true
     }
 
@@ -135,7 +140,9 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
         error,
         complete,
       })
-      teardownLogic && teardownLogicList.push(teardownLogic)
+      if (teardownLogic) {
+        teardownLogicList.push(teardownLogic)
+      }
     }
 
     return pipe()

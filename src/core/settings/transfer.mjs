@@ -63,7 +63,10 @@ export const validateSettingsExport = (input, { partial = false } = {}) => {
     }
     record(input[group], group)
   }
-  if ('schemaVersion' in input && (!Number.isInteger(input.schemaVersion) || input.schemaVersion < 0)) {
+  if (
+    'schemaVersion' in input &&
+    (!Number.isInteger(input.schemaVersion) || input.schemaVersion < 0)
+  ) {
     fail('schemaVersion', '必须是非负整数')
   }
   for (const [name, value] of Object.entries(input.components ?? {})) {
@@ -113,7 +116,10 @@ export const validateSettingsExport = (input, { partial = false } = {}) => {
         record(item, path)
         text(item.url, `${path}.url`)
         for (const field of ['lastUpdateCheck', 'lastUpdateAttempt', 'installTime']) {
-          if (item[field] !== undefined && (typeof item[field] !== 'number' || !Number.isFinite(item[field]) || item[field] < 0)) {
+          if (
+            item[field] !== undefined &&
+            (typeof item[field] !== 'number' || !Number.isFinite(item[field]) || item[field] < 0)
+          ) {
             fail(`${path}.${field}`, '必须是非负时间戳')
           }
         }
@@ -130,7 +136,12 @@ export const mergeSettingsDefaults = (saved, defaults) => {
       return defaults.map(value => mergeSettingsDefaults(undefined, value))
     }
     if (isRecord(defaults)) {
-      return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, mergeSettingsDefaults(undefined, value)]))
+      return Object.fromEntries(
+        Object.entries(defaults).map(([key, value]) => [
+          key,
+          mergeSettingsDefaults(undefined, value),
+        ]),
+      )
     }
     return defaults
   }

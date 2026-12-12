@@ -12,7 +12,7 @@ export const isUrl = (text: string) => {
   try {
     const url = new URL(text)
     return Boolean(url)
-  } catch (error) {
+  } catch {
     return false
   }
 }

@@ -65,7 +65,9 @@ export default Vue.extend({
         const items = await promise
         this.loadingPromise = null
         if (items === false) {
-          this.observer && this.observer.disconnect()
+          if (this.observer) {
+            this.observer.disconnect()
+          }
           this.end = true
           return
         }

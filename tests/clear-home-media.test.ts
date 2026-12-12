@@ -39,7 +39,7 @@ const loadModule = (filename: string, imports: Record<string, unknown>, globals 
 }
 
 class ElementStub extends EventTarget {
-  classList = { add: () => undefined, remove: () => undefined }
+  classList = { add: () => undefined, remove: () => undefined, contains: () => true }
   parentElement: ElementStub | null = null
   isConnected = true
   textContent = ''
@@ -149,7 +149,11 @@ const environment = () => {
     timers,
     makeDocument,
     imports: {
-      '@/core/observer': { childListSubtree },
+      '@/core/observer': {
+        childListSubtree,
+        observeMediaTree: (doc: unknown, callback: () => void) =>
+          childListSubtree(doc, callback)[0],
+      },
       '@/core/style': { addStyle: () => ({ isConnected: true, remove: () => undefined }) },
       './native-player.scss': '',
     },

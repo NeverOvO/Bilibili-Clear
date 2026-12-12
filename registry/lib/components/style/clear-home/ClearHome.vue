@@ -38,6 +38,10 @@
       </header>
       <FollowingFeed v-if="followingMounted" v-show="following" :active="following && !shorts" />
     </div>
+    <div v-if="homeFailed" class="clear-home-recovery" role="alert">
+      极简首页加载异常，已暂时切回原版。
+      <button type="button" @click="setMode(true)">重试</button>
+    </div>
     <nav
       v-show="!shorts"
       class="clear-home-dock clear-edge-dock"
@@ -49,10 +53,11 @@
         type="button"
         title="打开竖屏模式"
         aria-label="打开竖屏模式"
-        @click="shorts = true"
+        :aria-busy="openingShorts"
+        @click="openShorts"
       >
         <ClearActionIcon name="portrait" :size="26" />
-        <span>竖屏模式</span>
+        <span>{{ openingShorts ? '加载中…' : '竖屏模式' }}</span>
       </button>
       <button
         type="button"
@@ -81,11 +86,12 @@
       </svg>
       <span>顶部</span>
     </button>
-    <ShortsView v-if="shorts" :account-id="accountId" @close="closeShorts" />
+    <component :is="shortsView" v-if="shorts" :account-id="accountId" @close="closeShorts" />
   </div>
 </template>
 
 <script lang="ts">
+import { markRaw, type Component } from 'vue'
 import {
   getComponentSettings,
   addComponentListener,
@@ -96,13 +102,14 @@ import { sizeChange } from '@/core/observer'
 import { isClearHomeBootstrapBypassed } from '@/client/clear-home-bootstrap'
 import ClearBrandIcon from '@/ui/clear/ClearBrandIcon.vue'
 import ClearActionIcon from '@/ui/clear/ClearActionIcon.vue'
+import { recordRuntimeDiagnostic } from '@/core/performance/runtime-diagnostics'
+import { pauseHomePreviews } from './native-home'
 import FollowingFeed from './FollowingFeed.vue'
-import ShortsView from './ShortsView.vue'
 import HomeNavigation from './HomeNavigation.vue'
 
 export default {
   compatConfig: { MODE: 3 },
-  components: { ClearBrandIcon, ClearActionIcon, FollowingFeed, ShortsView, HomeNavigation },
+  components: { ClearBrandIcon, ClearActionIcon, FollowingFeed, HomeNavigation },
   data() {
     const savedMode = getComponentSettings('clearHome').options.mode
     // A one-page startup fallback must not rewrite the user's saved homepage choice.
@@ -110,8 +117,11 @@ export default {
     return {
       isBeta: webpackGitInfo.branch === 'beta',
       mode,
+      homeFailed: false,
       followingMounted: mode === '关注极简',
       shorts: false,
+      openingShorts: false,
+      shortsView: null as Component | null,
       showBackToTop: false,
       accountId: getUID() || '',
     }
@@ -125,7 +135,10 @@ export default {
     following: {
       immediate: true,
       handler(value: boolean) {
+        this.backToTopRuntime.resumePreviews?.()
+        this.backToTopRuntime.resumePreviews = value ? pauseHomePreviews() : null
         if (value) {
+          this.homeFailed = false
           this.followingMounted = true
         }
         document.documentElement.classList.toggle('clear-following-active', value)
@@ -141,6 +154,7 @@ export default {
   beforeCreate() {
     // Scheduling state stays outside Vue reactivity; scrolling only updates the threshold flag.
     this.backToTopRuntime = {
+      resumePreviews: null as (() => void) | null,
       frame: null as number | null,
       observer: null as ResizeObserver | null,
       disposed: false,
@@ -159,12 +173,26 @@ export default {
   beforeUnmount() {
     const runtime = this.backToTopRuntime
     runtime.disposed = true
+    runtime.resumePreviews?.()
     runtime.observer?.disconnect()
     if (runtime.frame !== null) {
       window.cancelAnimationFrame(runtime.frame)
     }
     removeComponentListener('clearHome.mode', this.onModeChanged)
     document.documentElement.classList.remove('clear-following-active', 'clear-shorts-active')
+  },
+  errorCaptured() {
+    if (this.shorts) {
+      this.shorts = false
+      recordRuntimeDiagnostic('component-failed', { phase: 'shorts' }, true)
+    } else {
+      // Do not persist the temporary fallback. A retry creates fresh child state.
+      this.followingMounted = false
+      this.mode = '原版精简'
+      this.homeFailed = true
+      recordRuntimeDiagnostic('component-failed', { phase: 'home' }, true)
+    }
+    return false
   },
   methods: {
     scheduleBackToTop() {
@@ -199,9 +227,31 @@ export default {
       this.mode = value
     },
     setMode(following: boolean) {
+      this.homeFailed = false
       const mode = following ? '关注极简' : '原版精简'
       this.mode = mode
       getComponentSettings('clearHome').options.mode = mode
+    },
+    async openShorts() {
+      if (this.openingShorts || this.shorts) {
+        return
+      }
+      this.openingShorts = true
+      try {
+        const view = this.shortsView ?? markRaw((await import('./ShortsView.vue')).default)
+        if (!this.backToTopRuntime.disposed) {
+          this.shortsView = view
+          this.shorts = true
+        }
+      } catch (error) {
+        console.error('[Bilibili Clear] 竖屏组件加载失败', error)
+        const { Toast } = await import('@/core/toast')
+        if (!this.backToTopRuntime.disposed) {
+          Toast.error('竖屏模式加载失败，请重新点击竖屏入口。', '竖屏模式')
+        }
+      } finally {
+        this.openingShorts = false
+      }
     },
     closeShorts() {
       this.shorts = false

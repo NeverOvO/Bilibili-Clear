@@ -1,5 +1,7 @@
+import { relations, postDetails, selectFeedAccount } from './feed-cache'
 import { getFeedsUrl } from '@/components/feeds/api'
 import { getUID } from '@/core/utils'
+import { createFeedReadPool } from './feed-requests'
 
 export interface FollowingItem {
   id: string
@@ -159,7 +161,7 @@ const imageUrl = (value: unknown) => {
   }
 }
 
-const request = async (url: string, signal: AbortSignal): Promise<ApiObject> => {
+const readJson = async (url: string, signal: AbortSignal): Promise<ApiObject> => {
   let response: Response
   try {
     response = await fetch(url, { credentials: 'include', signal, redirect: 'error' })
@@ -198,9 +200,23 @@ const request = async (url: string, signal: AbortSignal): Promise<ApiObject> => 
   return object(json.data)
 }
 
+const scheduleRead = createFeedReadPool<ApiObject>()
+const request = (url: string, signal: AbortSignal, accountId: string) =>
+  scheduleRead(`${accountId}:${url}`, signal, async sharedSignal => {
+    if (id(getUID()) !== accountId) {
+      throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
+    }
+    const data = await readJson(url, sharedSignal)
+    if (id(getUID()) !== accountId) {
+      throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
+    }
+    return data
+  })
+
+// Each loadPages call owns one signal. Refresh, retry and a new batch must confirm login again.
+const confirmedBatches = new WeakMap<AbortSignal, { accountId: string; until: number }>()
+
 // Memory only, scoped to the signed-in account. Never persist a following list or session cookie.
-const relations = new Map<string, { followed: boolean; expires: number }>()
-let relationAccount = ''
 const isFollowing = async (author: ApiObject, accountId: string, signal: AbortSignal) => {
   if (typeof author.following === 'boolean') {
     return author.following
@@ -211,20 +227,23 @@ const isFollowing = async (author: ApiObject, accountId: string, signal: AbortSi
   const mid = id(author.mid)
   const key = `${accountId}:${mid}`
   const cached = relations.get(key)
-  if (cached && cached.expires > Date.now()) {
-    return cached.followed
+  if (cached !== undefined) {
+    return cached
   }
   // Existing project API also used by subscribe-time-show; attributes 2 and 6 include following.
-  const data = await request(`https://api.bilibili.com/x/web-interface/relation?mid=${mid}`, signal)
+  const data = await request(
+    `https://api.bilibili.com/x/web-interface/relation?mid=${mid}`,
+    signal,
+    accountId,
+  )
   const attribute = Number(object(data.relation).attribute)
   if (![0, 1, 2, 6, 128].includes(attribute)) {
     throw new FollowingApiError('无法确认关注关系，请稍后重试。', 'format')
   }
   const followed = attribute === 2 || attribute === 6
-  if (relations.size >= 1_000) {
-    relations.clear()
+  if (!signal.aborted && id(getUID()) === accountId) {
+    relations.set(key, followed)
   }
-  relations.set(key, { followed, expires: Date.now() + 60_000 })
   return followed
 }
 
@@ -456,7 +475,7 @@ const parseItem = (raw: ApiObject): FollowingItem | undefined => {
       images
         .map(value => {
           const picture = object(value)
-          const url = imageUrl(typeof value === 'string' ? value : picture.url ?? picture.src)
+          const url = imageUrl(typeof value === 'string' ? value : (picture.url ?? picture.src))
           const width = positiveNumber(picture.width)
           const height = positiveNumber(picture.height)
           if (url && width && height && width <= 100000 && height <= 100000) {
@@ -486,7 +505,7 @@ const parseItem = (raw: ApiObject): FollowingItem | undefined => {
           ]
             .map(value => {
               const picture = object(value)
-              return imageUrl(typeof value === 'string' ? value : picture.url ?? picture.src)
+              return imageUrl(typeof value === 'string' ? value : (picture.url ?? picture.src))
             })
             .find(Boolean) || '',
       }
@@ -573,25 +592,17 @@ export const mergeFollowingItem = (
 
 // In-memory only, never sessionStorage/localStorage. A refresh in the same page can reuse a
 // successfully read body; switching accounts drops every entry before any lookup or merge.
-const postDetails = new Map<string, { item: FollowingItem; expires: number }>()
-let postDetailsAccount = ''
-const selectPostAccount = (accountId: string) => {
-  if (postDetailsAccount !== accountId) {
-    postDetails.clear()
-    postDetailsAccount = accountId
-  }
-}
 const restorePostDetail = (item: FollowingItem, accountId: string): FollowingItem => {
-  selectPostAccount(accountId)
+  selectFeedAccount(accountId)
   const cached = postDetails.get(item.id)
-  if (item.postContentRestricted || (cached && cached.expires <= Date.now())) {
+  if (item.postContentRestricted) {
     postDetails.delete(item.id)
     return item
   }
-  return cached ? mergeFollowingItem(cached.item, item) : item
+  return cached ? mergeFollowingItem(cached, item) : item
 }
 const rememberPostDetail = (item: FollowingItem, accountId: string): FollowingItem => {
-  selectPostAccount(accountId)
+  selectFeedAccount(accountId)
   if (item.postContentRestricted) {
     postDetails.delete(item.id)
     return item
@@ -599,11 +610,7 @@ const rememberPostDetail = (item: FollowingItem, accountId: string): FollowingIt
   if (item.kind !== 'post' || item.postContentStatus !== 'resolved' || !item.lotteryChecked) {
     return item
   }
-  postDetails.delete(item.id)
-  postDetails.set(item.id, { item, expires: Date.now() + 5 * 60_000 })
-  if (postDetails.size > 200) {
-    postDetails.delete(postDetails.keys().next().value)
-  }
+  postDetails.set(item.id, item)
   return item
 }
 
@@ -713,7 +720,7 @@ export const fetchFollowingPage = async (
   signal?: AbortSignal,
 ): Promise<FollowingPage> => {
   const accountId = id(getUID())
-  selectPostAccount(accountId)
+  selectFeedAccount(accountId)
   if (!accountId) {
     throw new FollowingApiError('请先登录 B 站，再刷新关注首页。', 'login')
   }
@@ -729,18 +736,30 @@ export const fetchFollowingPage = async (
     controller.abort()
   }, 20_000)
   try {
-    const nav = await request('https://api.bilibili.com/x/web-interface/nav', controller.signal)
-    if (!nav.isLogin) {
-      throw new FollowingApiError('请先登录 B 站，再刷新关注首页。', 'login')
-    }
-    if (id(nav.mid) !== accountId || id(getUID()) !== accountId) {
+    const confirmed = signal && offset ? confirmedBatches.get(signal) : undefined
+    if (confirmed && confirmed.accountId !== accountId) {
       throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
     }
-    if (relationAccount !== accountId || !offset) {
-      relations.clear()
-      relationAccount = accountId
+    if (!confirmed || confirmed.until <= Date.now()) {
+      const nav = await request(
+        'https://api.bilibili.com/x/web-interface/nav',
+        controller.signal,
+        accountId,
+      )
+      if (!nav.isLogin) {
+        throw new FollowingApiError('请先登录 B 站，再刷新关注首页。', 'login')
+      }
+      if (id(nav.mid) !== accountId || id(getUID()) !== accountId) {
+        throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
+      }
+      if (signal) {
+        confirmedBatches.set(signal, { accountId, until: Date.now() + 12_000 })
+      }
     }
-    const data = await request(getFeedsUrl('all', offset), controller.signal)
+    if (!offset) {
+      relations.clear()
+    }
+    const data = await request(getFeedsUrl('all', offset), controller.signal, accountId)
     const hasMore = data.has_more === true || data.has_more === 1
     if (
       (!Array.isArray(data.items) && (data.items != null || hasMore)) ||
@@ -795,6 +814,9 @@ export const fetchFollowingPage = async (
     ].sort((a, b) => b.timestamp - a.timestamp)
     return { accountId, items, offset: nextOffset, hasMore }
   } catch (error) {
+    if (signal) {
+      confirmedBatches.delete(signal)
+    }
     if (timedOut) {
       throw new FollowingApiError('读取关注内容超时，请稍后重试。', 'timeout')
     }
@@ -817,7 +839,7 @@ export const fetchFollowingPostDetail = async (
   onPartial?: (item: FollowingItem) => void,
 ): Promise<FollowingItem> => {
   const currentAccount = id(getUID())
-  selectPostAccount(currentAccount)
+  selectFeedAccount(currentAccount)
   if (item.kind !== 'post' || !accountId || currentAccount !== accountId) {
     throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
   }
@@ -838,9 +860,12 @@ export const fetchFollowingPostDetail = async (
     controller.abort()
   }, 20_000)
   const ensureAccount = () => {
+    if (controller.signal.aborted) {
+      throw new DOMException('Request aborted', 'AbortError')
+    }
     const current = id(getUID())
     if (current !== accountId) {
-      selectPostAccount(current)
+      selectFeedAccount(current)
       throw new FollowingApiError('登录账号已变化，请刷新关注首页。', 'account-changed')
     }
   }
@@ -851,6 +876,7 @@ export const fetchFollowingPostDetail = async (
       const data = await request(
         `https://api.bilibili.com/x/polymer/web-dynamic/v1/detail?id=${item.id}`,
         controller.signal,
+        accountId,
       )
       ensureAccount()
       const raw = object(data.item)

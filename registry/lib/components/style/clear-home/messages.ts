@@ -8,13 +8,7 @@ export interface MessageUnreadSnapshot {
 }
 
 export type MessageUnreadErrorKind =
-  | 'login'
-  | 'account-changed'
-  | 'aborted'
-  | 'timeout'
-  | 'network'
-  | 'api'
-  | 'format'
+  'login' | 'account-changed' | 'aborted' | 'timeout' | 'network' | 'api' | 'format'
 
 export class MessageUnreadError extends Error {
   constructor(

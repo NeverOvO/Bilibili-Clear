@@ -63,7 +63,51 @@ export const startHomeSnapshotDiagnostics = (
     longTasks?.disconnect()
     longTasks = undefined
   }
-  record('home-snapshot-diagnostics', { longTasks: Boolean(longTasks) })
+  let frames: PerformanceObserver | undefined
+  try {
+    if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+      frames = new PerformanceObserver(list => {
+        if (document.hidden) {
+          return
+        }
+        for (const entry of list.getEntries()) {
+          if (entry.duration < 250) {
+            continue
+          }
+          const frame = entry as PerformanceEntry & {
+            blockingDuration?: number
+            renderStart?: number
+            styleAndLayoutStart?: number
+            scripts?: { duration: number; forcedStyleAndLayoutDuration?: number }[]
+          }
+          // Only numeric timing fields. Script names, URLs and source positions stay private.
+          let longestScriptMs = 0
+          let forcedLayoutMs = 0
+          for (const script of frame.scripts ?? []) {
+            longestScriptMs = Math.max(longestScriptMs, script.duration)
+            forcedLayoutMs += script.forcedStyleAndLayoutDuration ?? 0
+          }
+          record('home-long-frame', {
+            startMs: Math.round(frame.startTime),
+            durationMs: Math.round(frame.duration),
+            blockingMs: Math.round(frame.blockingDuration ?? 0),
+            renderStartMs: Math.round(frame.renderStart ?? 0),
+            layoutStartMs: Math.round(frame.styleAndLayoutStart ?? 0),
+            longestScriptMs: Math.round(longestScriptMs),
+            forcedLayoutMs: Math.round(forcedLayoutMs),
+          })
+        }
+      })
+      frames.observe({ type: 'long-animation-frame' })
+    }
+  } catch {
+    frames?.disconnect()
+    frames = undefined
+  }
+  record('home-snapshot-diagnostics', {
+    longTasks: Boolean(longTasks),
+    longFrames: Boolean(frames),
+  })
 
   // A manager may inject after the monitor has loaded. Replay only on initial collection.
   if (includeStartupResources) {
@@ -96,5 +140,6 @@ export const startHomeSnapshotDiagnostics = (
     document.removeEventListener('load', onScript, true)
     document.removeEventListener('error', onScript, true)
     longTasks?.disconnect()
+    frames?.disconnect()
   }
 }

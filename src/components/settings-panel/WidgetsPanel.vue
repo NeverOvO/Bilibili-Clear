@@ -65,13 +65,9 @@
         class="widget-items"
         :class="{ 'widget-items-many': renderedTileCount >= 6 }"
       >
-        <component
-          :is="w.component"
-          v-for="w of widgets"
-          :key="w.name"
-          class="widget-item"
-          :options="w.options"
-        />
+        <WidgetBoundary v-for="w of widgets" :key="w.name">
+          <component :is="w.component" class="widget-item" :options="w.options" />
+        </WidgetBoundary>
       </div>
     </div>
 
@@ -87,6 +83,7 @@
 
 <script lang="ts">
 import { markRaw, shallowReactive } from 'vue'
+import WidgetBoundary from './WidgetBoundary.vue'
 import { Widget } from '@/components/widget'
 import { childListSubtree } from '@/core/observer'
 import { matchUrlPattern } from '@/core/utils'
@@ -114,7 +111,7 @@ const widgetFilter = async (widget: Widget) => {
 }
 
 export default Vue.extend({
-  components: { ClearActionIcon },
+  components: { ClearActionIcon, WidgetBoundary },
   props: {
     active: {
       type: Boolean,

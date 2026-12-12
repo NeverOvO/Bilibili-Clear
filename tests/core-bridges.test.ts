@@ -19,6 +19,52 @@ const load = (file: string, globals: Record<string, unknown>) => {
   return module.exports
 }
 
+test('long frame diagnostics preserve timing without collecting script identity', () => {
+  const records: { event: string; detail: any }[] = []
+  let deliver: (list: any) => void
+  let disconnected = false
+  class FrameObserver {
+    static supportedEntryTypes = ['long-animation-frame']
+    constructor(callback: typeof deliver) {
+      deliver = callback
+    }
+    observe(options: { type: string }) {
+      assert.equal(options.type, 'long-animation-frame')
+    }
+    disconnect() {
+      disconnected = true
+    }
+  }
+  const api = load('src/core/performance/home-snapshot-diagnostics.ts', {
+    document: Object.assign(new EventTarget(), { hidden: false }),
+    PerformanceObserver: FrameObserver,
+  })
+  const stop = api.startHomeSnapshotDiagnostics(
+    (event: string, detail: any) => records.push({ event, detail }),
+    false,
+  )
+  deliver({
+    getEntries: () => [
+      { startTime: 50, duration: 70 },
+      {
+        startTime: 100,
+        duration: 300,
+        scripts: [
+          { duration: 64, forcedStyleAndLayoutDuration: 40, sourceURL: 'private-source' },
+          { duration: 90, forcedStyleAndLayoutDuration: 2 },
+        ],
+      },
+    ],
+  })
+  const frames = records.filter(record => record.event === 'home-long-frame')
+  assert.equal(frames.length, 1)
+  assert.equal(frames[0].detail.longestScriptMs, 90)
+  assert.equal(frames[0].detail.forcedLayoutMs, 42)
+  assert.equal(JSON.stringify(records).includes('private-source'), false)
+  stop()
+  assert.equal(disconnected, true)
+})
+
 const selectionHarness = () => {
   const callbacks = new Set<() => void>()
   let matches: string[] = []
@@ -346,4 +392,31 @@ test('distribution metadata shares one update channel and version exceeds the pr
   }
   assert.ok(common.icon.includes(`/Bilibili-Clear/${manifest.branch}/`))
   assert.ok(common.icon64.includes(`/Bilibili-Clear/${manifest.branch}/`))
+})
+
+test('document-start waits for head even when the html element does not exist yet', async () => {
+  const doc = { head: null, documentElement: null }
+  let fire: () => void
+  let disconnected = 0
+  const life = load('src/core/life-cycle.ts', {
+    document: doc,
+    require: () => ({
+      childListSubtree(target, callback) {
+        assert.equal(target, doc)
+        fire = () =>
+          callback([], {
+            disconnect() {
+              disconnected++
+            },
+          })
+        fire()
+      },
+    }),
+  })
+  const result = life.headLoaded(() => 'ready')
+  assert.equal(disconnected, 0)
+  doc.head = {}
+  fire()
+  assert.equal(await result, 'ready')
+  assert.equal(disconnected, 1)
 })

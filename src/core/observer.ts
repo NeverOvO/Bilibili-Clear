@@ -267,14 +267,31 @@ const setupUrlChangeListener = lodash.once(() => {
       window.dispatchEvent(new CustomEvent('urlChange', { detail: lastUrl }))
     }
   }
-  const navigation = (window as Window & { navigation?: EventTarget }).navigation
+  const { navigation } = window as Window & { navigation?: EventTarget }
   if (navigation?.addEventListener) {
     navigation.addEventListener('currententrychange', checkUrl)
   } else {
-    // Older browsers need a fallback for history.pushState and replaceState.
+    // Older browsers expose no pushState event. Never subscribe to every DOM mutation
+    // just to compare two URLs, especially while a feed is rendering or a video is playing.
+    let poll: number | undefined
+    const stop = () => {
+      window.clearInterval(poll)
+      poll = undefined
+    }
+    const sync = () => {
+      if (document.hidden) {
+        stop()
+        return
+      }
+      checkUrl()
+      poll ??= window.setInterval(checkUrl, 300)
+    }
     window.addEventListener('popstate', checkUrl)
     window.addEventListener('hashchange', checkUrl)
-    onDomMutation(checkUrl)
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('pageshow', sync)
+    document.addEventListener('visibilitychange', sync)
+    sync()
   }
 })
 /**
@@ -288,15 +305,130 @@ export const urlChange = (callback: (url: string) => void, config?: AddEventList
   window.addEventListener('urlChange', () => callback(document.URL), config)
 }
 
-/** 等待 cid */
-const selectCid = lodash.once(() =>
-  select(() => {
-    if (unsafeWindow.cid) {
-      return unsafeWindow.cid
+/** Watch the media area and its direct ancestry so replacing the player still triggers discovery. */
+export const observeMediaTree = (doc: Document, callback: () => void) => {
+  let root: Element
+  let parents: Element[] = []
+  const findRoot = () =>
+    doc.querySelector('.bpx-player-video-area, .bilibili-player-video') ??
+    doc.querySelector('.bpx-player-container, #bilibili-player') ??
+    doc.body
+  const bind = (observer: MutationObserver) => {
+    observer.disconnect()
+    root = findRoot()
+    parents = []
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: root !== doc.body,
+      ...(root !== doc.body ? { attributeFilter: ['src', 'data-cid', 'data-aid'] } : {}),
+    })
+    for (let node = root.parentElement; node; node = node.parentElement) {
+      parents.push(node)
+      observer.observe(node, { childList: true })
     }
-    return null
-  }),
-)
+  }
+  const [observer] = mutationObserve([doc.body], { childList: true }, (records, source) => {
+    if (!root || !root.isConnected || parents.some(node => !node.isConnected)) {
+      bind(source)
+    } else if (!records.some(record => record.target === root || root.contains(record.target))) {
+      // Ignore unrelated siblings such as danmaku, recommendations and live comments.
+      if (root.parentElement === parents[0]) {
+        return
+      }
+      bind(source)
+    } else if (
+      !root.matches('.bpx-player-video-area, .bilibili-player-video') &&
+      findRoot() !== root
+    ) {
+      bind(source)
+    }
+    callback()
+  })
+  return observer
+}
+
+const playerUpdates = new Map<() => void, (() => void) | undefined>()
+const failedUpdates = new WeakSet<() => void>()
+const runPlayerUpdate = (callback: () => void) => {
+  try {
+    callback()
+    failedUpdates.delete(callback)
+  } catch (error) {
+    // A temporarily unavailable site API must not prevent media rebinding or cid detection.
+    if (!failedUpdates.has(callback)) {
+      failedUpdates.add(callback)
+      console.warn('[Bilibili Clear] 播放器状态读取失败，将在下一次变化时重试。', error)
+    }
+  }
+}
+const startPlayerUpdates = lodash.once(() => {
+  let observer: MutationObserver | undefined
+  let timer: number | undefined
+  let queued = false
+  const update = () => {
+    if (!queued) {
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (observer) {
+          for (const listener of playerUpdates.keys()) {
+            runPlayerUpdate(listener)
+          }
+        }
+      })
+    }
+  }
+  const stop = () => {
+    observer?.disconnect()
+    observer = undefined
+    window.clearInterval(timer)
+    timer = undefined
+    for (const cleanup of playerUpdates.values()) {
+      if (cleanup) {
+        runPlayerUpdate(cleanup)
+      }
+    }
+  }
+  const sync = () => {
+    if (!document.body || !matchCurrentPage(playerUrls)) {
+      stop()
+      return
+    }
+    observer ??= observeMediaTree(document, update)
+    // Some players change only JS metadata. Share a low-frequency fallback while visible.
+    if (document.hidden) {
+      window.clearInterval(timer)
+      timer = undefined
+    } else {
+      timer ??= window.setInterval(update, 1500)
+    }
+    update()
+  }
+  urlChange(sync)
+  document.addEventListener('loadedmetadata', update, true)
+  document.addEventListener('loadstart', update, true)
+  document.addEventListener('visibilitychange', sync)
+  window.addEventListener('pagehide', stop)
+  window.addEventListener('pageshow', sync)
+  if (!document.body) {
+    document.addEventListener('DOMContentLoaded', sync, { once: true })
+  }
+})
+
+/** Page-lifetime adapters and cid detection share one source of player updates. */
+export const onPlayerUpdate = (callback: () => void, cleanup?: () => void) => {
+  startPlayerUpdates()
+  playerUpdates.set(callback, cleanup)
+  if (document.body && matchCurrentPage(playerUrls)) {
+    runPlayerUpdate(callback)
+  }
+  return () => {
+    if (playerUpdates.delete(callback)) {
+      cleanup?.()
+    }
+  }
+}
 
 let cidHooked = false
 export type VideoChangeCallback = (id: { aid: string; cid: string }) => void
@@ -313,8 +445,8 @@ export const videoChange = async (
   if (!matchCurrentPage(playerUrls)) {
     return false
   }
-  const cid = await selectCid()
-  if (cid === null) {
+  const cid = await select(() => unsafeWindow.cid || null)
+  if (cid === null || config?.signal?.aborted || !matchCurrentPage(playerUrls)) {
     return false
   }
   const getId = () => ({
@@ -328,15 +460,15 @@ export const videoChange = async (
   }
   if (!cidHooked) {
     let lastCid = cid
-    allMutations(() => {
+    onPlayerUpdate(() => {
       const { cid: newCid } = getId()
       // b 站代码的神秘行为, 在更换 cid 时会临时改成一个数组, 做监听要忽略这种值
       if (Array.isArray(newCid)) {
         return
       }
       if (lastCid !== newCid && !lodash.isNil(newCid)) {
-        fireEvent()
         lastCid = newCid
+        fireEvent()
       }
     })
     cidHooked = true

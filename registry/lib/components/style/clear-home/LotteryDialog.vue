@@ -68,10 +68,10 @@ const focusableSelector = 'a[href], button, input, textarea, select, iframe, [ta
 
 export default {
   compatConfig: { MODE: 3 },
-  emits: ['close'],
   props: {
     item: { type: Object as PropType<FollowingItem>, required: true },
   },
+  emits: ['close'],
   data() {
     return {
       loaded: false,

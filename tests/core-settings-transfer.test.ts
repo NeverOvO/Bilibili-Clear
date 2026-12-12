@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import vm from 'node:vm'
+import lodash from 'lodash'
 import ts from 'typescript'
 import * as transfer from '../src/core/settings/transfer.mjs'
 
@@ -54,6 +55,7 @@ const loadRead = (storage: Map<string, any>, failKey?: string) => {
       module,
       exports: module.exports,
       console: { error: () => undefined },
+      lodash,
       require: (name: string) => {
         if (name === '@/core/distribution-manifest.json') {
           return manifest
@@ -140,10 +142,27 @@ test('failed journal creation leaves all original setting groups untouched', () 
   assert.equal(api.canPersistSettingsGroup(), false)
 })
 
-test('an unchanged current-schema startup avoids a migration journal write', () => {
+test('an unchanged current-schema startup does not write back any settings', () => {
   const storage = storageFor(defaults())
   const { api, calls } = loadRead(storage)
   api.persistInitialSettings(api.readSettings(defaults()))
   assert.equal(calls.includes(api.pendingSettingsImportKey), false)
-  assert.deepEqual(calls, transfer.settingsStorageKeys)
+  assert.deepEqual(calls, [])
+})
+
+test('new defaults only persist the affected group and preserve explicit choices', () => {
+  const storage = storageFor({
+    ...defaults(),
+    components: { example: { enabled: false, options: { colors: [] } } },
+  })
+  const { api, calls } = loadRead(storage)
+  const settings = api.readSettings({
+    ...defaults(),
+    components: { example: { enabled: true, options: { colors: ['red'], size: 20 } } },
+  })
+  api.persistInitialSettings(settings)
+  assert.deepEqual(calls, ['components'])
+  assert.deepEqual(storage.get('components'), {
+    example: { enabled: false, options: { colors: [], size: 20 } },
+  })
 })

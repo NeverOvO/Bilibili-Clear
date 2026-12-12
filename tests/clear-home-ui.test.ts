@@ -213,14 +213,14 @@ test('nested wrapper roots resolve the real VPopup owner before Escape is consum
   const module = load('src/ui/popup-owner.ts', {})
   const element = {} as any
   const popup = { $el: element, $options: { name: 'VPopup' }, $children: [] }
-  // eslint-disable-next-line no-underscore-dangle
+
   element.__vue__ = {
     $el: element,
     $options: { name: 'Widget' },
     $children: [{ $el: element, $options: { name: 'Wrapper' }, $children: [popup] }],
   }
   assert.equal(module.getPopupOwner(element), popup)
-  const current = { trigger: {}, $emit() {} }
+  const current = { trigger: {}, $emit: () => undefined }
   module.registerPopupOwner(element, current)
   module.unregisterPopupOwner(element, popup)
   assert.equal(module.getPopupOwner(element), current)
@@ -233,6 +233,7 @@ test('widget grid counts multiple entry providers without counting their option 
   const component = load(
     'src/components/settings-panel/WidgetsPanel.vue',
     {
+      './WidgetBoundary.vue': {},
       '@/components/widget': {},
       '@/core/observer': {},
       '@/core/utils': {},

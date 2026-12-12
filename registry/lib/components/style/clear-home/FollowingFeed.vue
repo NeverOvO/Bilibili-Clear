@@ -152,21 +152,28 @@
         <section v-for="group in videoDays" :key="group.key" class="clear-day-group">
           <div class="clear-day-actions">
             <h3 class="clear-day-title">
-              <time :datetime="group.key">{{ group.label }}</time
-              ><span>{{ group.items.length }} 条视频</span>
+              <time :datetime="group.key">{{ group.label }}</time><span
+                >{{ group.items.length }} 条视频</span
+              >
             </h3>
             <button
               type="button"
-              :disabled="batchBusy || singleBusy || !unfinishedVideos(group.items).length"
+              :disabled="batchBusy || singleBusy || !group.unfinishedCount"
               title="仅添加当前已加载的当天未看完视频，自动跳过列表中已有视频"
               @click="submitDay(group.items)"
             >
-              添加当天未看完（{{ unfinishedVideos(group.items).length }}）
+              添加当天未看完（{{ group.unfinishedCount }}）
             </button>
           </div>
-          <div class="clear-video-grid">
+          <FeedBlock
+            v-for="block in group.blocks"
+            :key="block[0].id"
+            :items="block"
+            :active="viewActive && section === 'video'"
+            class="clear-video-grid"
+          >
             <VideoTile
-              v-for="item in group.items"
+              v-for="item in block"
               :key="item.id"
               :item="item"
               :progress="progressFor(item)"
@@ -182,7 +189,7 @@
               @select-toggle="toggleSelected(item)"
               @watchlater-change="setSingleWatchlater(item, $event)"
             />
-          </div>
+          </FeedBlock>
         </section>
         <p v-if="!videos.length" class="clear-feed-empty">
           {{ loading ? '正在读取关注视频…' : '已加载的内容暂无关注视频，可继续加载更早的动态。' }}
@@ -253,7 +260,8 @@
               layout-key="folded"
               :detail-states="postDetailStates"
               :details-busy="Boolean(detailsRequest)"
-              :active="active && section === 'post' && suspectedOpen"
+              :active="viewActive && section === 'post' && suspectedOpen"
+              @card-change="trackCard"
               @load-detail="loadPostBodies"
               @before-layout="preservePostPosition"
               @layout-ready="installObservers"
@@ -268,7 +276,8 @@
           :layout-key="lotteryOnly ? 'lottery' : 'posts'"
           :detail-states="postDetailStates"
           :details-busy="Boolean(detailsRequest)"
-          :active="active && section === 'post'"
+          :active="viewActive && section === 'post'"
+          @card-change="trackCard"
           @load-detail="loadPostBodies"
           @before-layout="preservePostPosition"
           @layout-ready="installObservers"
@@ -279,10 +288,10 @@
             loading
               ? '正在读取关注帖子…'
               : lotteryOnly
-              ? postDetailPending
-                ? '正在查找已加载动态中的抽奖内容…'
-                : '当前尚未识别到抽奖动态，可重试未读信息或继续查找更早的动态。'
-              : '已加载的内容暂无关注帖子，可继续加载更早的动态。'
+                ? postDetailPending
+                  ? '正在查找已加载动态中的抽奖内容…'
+                  : '当前尚未识别到抽奖动态，可重试未读信息或继续查找更早的动态。'
+                : '已加载的内容暂无关注帖子，可继续加载更早的动态。'
           }}
         </p>
       </section>
@@ -296,8 +305,8 @@
               ? `正在加载首批内容（${pagesLoaded} / 4 页）…`
               : '正在加载…'
             : section === 'post' && lotteryOnly
-            ? '继续查找更早的抽奖动态（最多 4 页）'
-            : '加载更早的关注内容'
+              ? '继续查找更早的抽奖动态（最多 4 页）'
+              : '加载更早的关注内容'
         }}
       </button>
       <p v-else-if="accountId && !loading">已到当前接口返回的末尾。</p>
@@ -310,7 +319,11 @@
 <script lang="ts">
 import { getUID } from '@/core/utils'
 import { visibleInside } from '@/core/observer'
-import { recordRuntimeDiagnostic, runtimeDiagnostics } from '@/core/performance/runtime-diagnostics'
+import {
+  recordRuntimeDiagnostic,
+  runtimeDiagnostics,
+  startRuntimeWork,
+} from '@/core/performance/runtime-diagnostics'
 import {
   fetchFollowingPage,
   fetchFollowingPostDetail,
@@ -318,6 +331,8 @@ import {
   FollowingApiError,
   mergeFollowingItem,
 } from './following'
+import { createFeedIndex } from './feed-index'
+import { selectFeedAccount } from './feed-cache'
 import { getProgressStore } from './runtime'
 import {
   addWatchlaterBatch,
@@ -326,6 +341,7 @@ import {
   type WatchlaterChanges,
 } from './watchlater'
 import { groupSuspectedPosts } from './post-filter'
+import FeedBlock from './FeedBlock.vue'
 import VideoTile from './VideoTile.vue'
 import PostDay from './PostDay.vue'
 import LotteryDialog from './LotteryDialog.vue'
@@ -374,12 +390,13 @@ const uniqueVideos = (items: FollowingItem[]) => {
 
 export default {
   compatConfig: { MODE: 3 },
-  components: { VideoTile, PostDay, LotteryDialog },
+  components: { FeedBlock, VideoTile, PostDay, LotteryDialog },
   props: { active: { type: Boolean, default: true } },
   data() {
     return {
       accountId: getUID() || '',
-      items: [] as FollowingItem[],
+      items: [] as readonly FollowingItem[],
+      pageVisible: true,
       offset: '',
       hasMore: true,
       loading: false,
@@ -440,14 +457,17 @@ export default {
     }
   },
   computed: {
+    viewActive(): boolean {
+      return this.active && this.pageVisible
+    },
     videos(): FollowingItem[] {
-      return uniqueVideos(this.items.filter((item: FollowingItem) => item.kind === 'video'))
+      return this.postRuntime.index.read(this.items).videos
     },
     posts(): FollowingItem[] {
-      return this.items.filter((item: FollowingItem) => item.kind === 'post')
+      return Array.from(this.postRuntime.index.read(this.items).posts.values())
     },
     postsById(): Map<string, FollowingItem> {
-      return new Map(this.posts.map((item: FollowingItem) => [item.id, item]))
+      return this.postRuntime.index.read(this.items).posts
     },
     lotteryPosts(): FollowingItem[] {
       return this.posts.filter((item: FollowingItem) => Boolean(item.lottery))
@@ -469,8 +489,23 @@ export default {
       return this.posts.filter((item: FollowingItem) => !item.lottery && !item.lotteryChecked)
         .length
     },
+    videoProgress() {
+      void this.revision
+      const finish = startRuntimeWork('progress-read')
+      const progress = getProgressStore().getMany(
+        this.videos.map((item: FollowingItem) => item.video.bvid),
+        this.accountId,
+      )
+      finish(this.videos.length)
+      return progress
+    },
     videoDays() {
-      return groupDays(this.videos)
+      return groupDays(this.videos).map(group => ({
+        ...group,
+        // 60 is divisible by every responsive grid width (one through five columns).
+        blocks: lodash.chunk(group.items, 60),
+        unfinishedCount: this.unfinishedVideos(group.items).length,
+      }))
     },
     filteredPosts() {
       // An explicit lottery search shows all matches, including marketing posts.
@@ -503,21 +538,32 @@ export default {
       return new Set(this.addingBvids)
     },
     selectedVideos(): FollowingItem[] {
-      return this.videos.filter((item: FollowingItem) =>
-        this.selectedIds.has(item.video.bvid),
-      )
+      return this.videos.filter((item: FollowingItem) => this.selectedIds.has(item.video.bvid))
     },
     singleBusy(): boolean {
       return Object.keys(this.singleRequests).length > 0
     },
   },
   watch: {
-    active(value: boolean) {
+    viewActive(value: boolean) {
       if (!value) {
         this.lotteryItem = null
         this.request?.abort()
         this.request = null
         this.loading = false
+        if (this.watchlaterRequest) {
+          this.watchlaterRequest.abort()
+          this.watchlaterRequest = null
+          this.watchlaterLoading = false
+          this.lastWatchlaterSync = 0
+        }
+        window.clearTimeout(this.watchlaterRefreshTimer)
+        if (this.historyRequest && !this.postRuntime.extendedHistory) {
+          this.historyRequest.abort()
+          this.historyRequest = null
+          this.historyLoading = false
+          this.postRuntime.resumeHistory = true
+        }
         this.cancelPostBodies()
         this.disconnectFeedObservers()
         this.autoLoadArmed = false
@@ -526,6 +572,10 @@ export default {
       }
       this.onFocus()
       this.ensureStarted()
+      if (this.postRuntime.resumeHistory) {
+        this.postRuntime.resumeHistory = false
+        this.syncHistory()
+      }
       this.$nextTick(() => {
         this.restoreScroll()
         this.installObservers()
@@ -535,8 +585,14 @@ export default {
   beforeCreate() {
     // Scheduling and DOM bookkeeping do not belong in Vue's reactive render graph.
     this.postRuntime = {
+      index: createFeedIndex(mergeFollowingItem),
+      remainingPages: 0,
+      extendedHistory: false,
+      resumeHistory: false,
       observerFrame: null as number | null,
       observedCards: new Set<HTMLElement>(),
+      reads: new Map<string, AbortController>(),
+      explicit: new Set<string>(),
       nearbyCards: new Map<string, HTMLElement>(),
       pendingDetails: new Map<string, FollowingItem>(),
       detailTimer: null as number | null,
@@ -548,6 +604,12 @@ export default {
       this.revision++
     })
     window.addEventListener('focus', this.onFocus)
+    window.addEventListener('pagehide', this.suspendFeed)
+    window.addEventListener('pageshow', this.syncVisibility)
+    document.addEventListener('freeze', this.suspendFeed)
+    document.addEventListener('resume', this.syncVisibility)
+    document.addEventListener('visibilitychange', this.syncVisibility)
+    this.syncVisibility()
     this.ensureStarted()
   },
   mounted() {
@@ -563,6 +625,7 @@ export default {
   },
   beforeUnmount() {
     this.disposed = true
+    selectFeedAccount('')
     window.cancelAnimationFrame(this.postAnchorFrame)
     this.cancelPostBodies()
     this.request?.abort()
@@ -581,10 +644,22 @@ export default {
     window.removeEventListener('pointerup', this.onPointerUp)
     window.removeEventListener('pointercancel', this.onPointerUp)
     window.removeEventListener('focus', this.onFocus)
+    window.removeEventListener('pagehide', this.suspendFeed)
+    window.removeEventListener('pageshow', this.syncVisibility)
+    document.removeEventListener('freeze', this.suspendFeed)
+    document.removeEventListener('resume', this.syncVisibility)
+    document.removeEventListener('visibilitychange', this.syncVisibility)
   },
   methods: {
+    suspendFeed() {
+      this.pageVisible = false
+    },
+    syncVisibility() {
+      this.pageVisible = !document.hidden
+    },
     toggleLotteryFilter() {
       this.lotteryOnly = !this.lotteryOnly
+      this.trimPostReads()
       this.autoLoadArmed = false
       this.nearBottom = false
       // Reuse cursor pages, but discover missing lottery metadata even for hidden cards.
@@ -598,7 +673,7 @@ export default {
       this.$nextTick(this.installObservers)
     },
     ensureStarted() {
-      if (!this.active || !this.accountId || this.disposed) {
+      if (!this.viewActive || !this.accountId || this.disposed) {
         return
       }
       if (!this.started) {
@@ -606,8 +681,11 @@ export default {
         this.loadPages(4)
         this.syncHistory()
         this.syncWatchlater()
-      } else if (!this.loading && !this.error && this.pagesLoaded < 4 && this.hasMore) {
-        this.loadPages(4 - this.pagesLoaded)
+      } else if (!this.loading && !this.error && this.hasMore) {
+        const remaining = this.postRuntime.remainingPages || Math.max(0, 4 - this.pagesLoaded)
+        if (remaining) {
+          this.loadPages(remaining)
+        }
       }
     },
     disconnectFeedObservers() {
@@ -620,21 +698,36 @@ export default {
       this.pageObserver = null
       this.postObserver?.disconnect()
       this.postObserver = null
-      runtime.observedCards.clear()
       runtime.nearbyCards.clear()
     },
     installObservers() {
-      if (this.disposed || !this.active || this.postRuntime.observerFrame !== null) {
+      if (this.disposed || !this.viewActive || this.postRuntime.observerFrame !== null) {
         return
       }
       // Several day groups can finish layout together; reconcile targets once per frame.
       this.postRuntime.observerFrame = window.requestAnimationFrame(() => {
         this.postRuntime.observerFrame = null
+        const finish = startRuntimeWork('feed-observers')
         this.refreshFeedObservers()
+        finish(this.postRuntime.observedCards.size)
       })
     },
+    trackCard(element: HTMLElement, active: boolean) {
+      const runtime = this.postRuntime
+      if (active && !this.disposed) {
+        runtime.observedCards.add(element)
+        this.postObserver?.observe(element)
+      } else if (runtime.observedCards.delete(element)) {
+        this.postObserver?.unobserve(element)
+        const id = element.dataset.postId
+        if (runtime.nearbyCards.get(id) === element) {
+          runtime.nearbyCards.delete(id)
+          this.installObservers()
+        }
+      }
+    },
     refreshFeedObservers() {
-      if (!this.active || this.disposed || !this.scrollRoot || !this.$refs.sentinel) {
+      if (!this.viewActive || this.disposed || !this.scrollRoot || !this.$refs.sentinel) {
         return
       }
       if (!this.pageObserver) {
@@ -652,46 +745,35 @@ export default {
       if (this.section !== 'post') {
         this.postObserver?.disconnect()
         this.postObserver = null
-        runtime.observedCards.clear()
         runtime.nearbyCards.clear()
         return
       }
       if (!this.postObserver) {
         ;[this.postObserver] = visibleInside([], this.scrollRoot, '1600px 0px', entries => {
-          if (!this.active || this.disposed || this.section !== 'post') {
+          if (!this.viewActive || this.disposed || this.section !== 'post') {
             return
           }
           for (const entry of entries) {
             const element = entry.target as HTMLElement
+            if (!runtime.observedCards.has(element)) {
+              continue
+            }
             const id = element.dataset.postId
             if (entry.isIntersecting) {
               runtime.nearbyCards.set(id, element)
-            } else {
+            } else if (runtime.nearbyCards.get(id) === element) {
               runtime.nearbyCards.delete(id)
             }
           }
+          this.trimPostReads()
           // Bodies start farther ahead than thumbnails, and reading-area work goes first.
           this.loadPostBodies(undefined, [...runtime.nearbyCards.keys()])
         })
-      }
-      const targets = new Set(
-        [
-          ...(this.$el as HTMLElement).querySelectorAll<HTMLElement>('.clear-post[data-post-id]'),
-        ].filter(element => this.suspectedOpen || !element.closest('.clear-suspected-content')),
-      )
-      for (const element of runtime.observedCards as Set<HTMLElement>) {
-        if (!targets.has(element)) {
-          this.postObserver.unobserve(element)
-          runtime.observedCards.delete(element)
-          runtime.nearbyCards.delete(element.dataset.postId)
-        }
-      }
-      for (const element of targets) {
-        if (!runtime.observedCards.has(element)) {
-          runtime.observedCards.add(element)
+        for (const element of runtime.observedCards) {
           this.postObserver.observe(element)
         }
       }
+      this.trimPostReads()
       if (this.lotteryOnly) {
         this.loadPostBodies()
       } else {
@@ -715,7 +797,7 @@ export default {
       }
     },
     onScroll() {
-      if (!this.active || !this.scrollRoot || this.restoringScroll) {
+      if (!this.viewActive || !this.scrollRoot || this.restoringScroll) {
         return
       }
       const top = this.scrollRoot.scrollTop
@@ -732,7 +814,7 @@ export default {
     },
     tryAutoLoad() {
       if (
-        !this.active ||
+        !this.viewActive ||
         !this.nearBottom ||
         !this.autoLoadArmed ||
         this.loading ||
@@ -746,7 +828,7 @@ export default {
       this.loadPages(this.section === 'post' && this.lotteryOnly ? 4 : 1)
     },
     restoreScroll() {
-      if (!this.scrollRoot || !this.active) {
+      if (!this.scrollRoot || !this.viewActive) {
         return
       }
       this.restoringScroll = true
@@ -762,7 +844,7 @@ export default {
       if (
         this.postAnchorFrame !== null ||
         !root ||
-        !this.active ||
+        !this.viewActive ||
         this.section !== 'post' ||
         root.scrollTop <= 0
       ) {
@@ -787,7 +869,7 @@ export default {
         this.postAnchorFrame = null
         if (
           this.disposed ||
-          !this.active ||
+          !this.viewActive ||
           this.section !== 'post' ||
           Math.abs(root.scrollTop - scrollTop) > 1
         ) {
@@ -821,7 +903,7 @@ export default {
         this.section = section
         this.autoLoadArmed = false
         this.nearBottom = false
-        // Pending detail requests finish once and stay cached when only the tab changes.
+        this.trimPostReads()
         this.$nextTick(() => {
           this.restoreScroll()
           this.installObservers()
@@ -861,15 +943,20 @@ export default {
       if (!runtime.pendingDetails.size || this.disposed) {
         return
       }
+      if ((getUID() || '') !== this.accountId) {
+        // Account cookies can change during the 100 ms render batch.
+        runtime.pendingDetails.clear()
+        this.onFocus()
+        return
+      }
+      const finish = startRuntimeWork('post-merge')
       this.preservePostPosition()
-      this.items = this.items.map((item: FollowingItem) => {
-        const detail = runtime.pendingDetails.get(item.id)
-        return detail ? mergeFollowingItem(item, detail) : item
-      })
+      this.items = runtime.index.update(this.items, runtime.pendingDetails.values(), true)
+      finish(runtime.pendingDetails.size)
       runtime.pendingDetails.clear()
     },
     prefetchPostBodies() {
-      if (!this.active || this.section !== 'video' || this.disposed || this.detailsPaused) {
+      if (!this.viewActive || this.section !== 'video' || this.disposed || this.detailsPaused) {
         return
       }
       // Warm only a small first screen while the user is viewing videos, never the whole feed.
@@ -886,6 +973,31 @@ export default {
       this.enqueuePostBodies(candidates)
       this.drainPostQueue()
     },
+    trimPostReads() {
+      const runtime = this.postRuntime
+      if (this.section === 'post' && this.lotteryOnly) {
+        return
+      }
+      const keep = (id: string) =>
+        runtime.explicit.has(id) ||
+        (this.section === 'video' ? runtime.prefetchedIds.has(id) : runtime.nearbyCards.has(id))
+      if (this.postDetailQueue.some((id: string) => !keep(id))) {
+        this.postDetailQueue = this.postDetailQueue.filter((id: string) => {
+          if (keep(id)) {
+            return true
+          }
+          delete this.postDetailStates[id]
+          return false
+        })
+      }
+      for (const [id, request] of runtime.reads) {
+        if (!keep(id)) {
+          runtime.reads.delete(id)
+          delete this.postDetailStates[id]
+          request.abort()
+        }
+      }
+    },
     cancelPostBodies() {
       // A successful response is marked loaded before the 100 ms render batch flushes.
       // Keep that response when hiding this view, otherwise its loaded state prevents retry.
@@ -896,6 +1008,8 @@ export default {
       this.postRuntime.detailTimer = null
       this.postRuntime.pendingDetails.clear()
       this.detailsRequest?.abort()
+      this.postRuntime.reads.clear()
+      this.postRuntime.explicit.clear()
       this.detailsRequest = null
       this.postDetailQueue = []
       Object.keys(this.postDetailStates).forEach(id => {
@@ -905,10 +1019,11 @@ export default {
       })
     },
     loadPostBodies(requestedItem?: FollowingItem, visibleIds?: string[]) {
-      if (!this.active || this.section !== 'post' || !this.accountId || this.disposed) {
+      if (!this.viewActive || this.section !== 'post' || !this.accountId || this.disposed) {
         return
       }
       if (requestedItem) {
+        this.postRuntime.explicit.add(requestedItem.id)
         this.detailsPaused = false
         this.detailFailureCount = 0
         this.detailPauseMessage = ''
@@ -917,9 +1032,10 @@ export default {
       }
       // A filtered-out post may reveal a lottery only in its full detail response.
       const priority = new Set(requestedItem ? [requestedItem.id] : visibleIds || [])
-      const candidates = this.lotteryOnly && !requestedItem
-        ? this.posts
-        : Array.from(priority, id => this.postsById.get(id)).filter(Boolean)
+      const candidates =
+        this.lotteryOnly && !requestedItem
+          ? this.posts
+          : Array.from(priority, id => this.postsById.get(id)).filter(Boolean)
       this.enqueuePostBodies(candidates, Boolean(requestedItem))
       if (priority.size) {
         this.postDetailQueue = [
@@ -960,6 +1076,7 @@ export default {
       this.detailPauseMessage = ''
       for (const item of this.posts as FollowingItem[]) {
         if (['failed', 'unavailable'].includes(this.postDetailStates[item.id])) {
+          this.postRuntime.explicit.add(item.id)
           delete this.postDetailStates[item.id]
         }
       }
@@ -970,7 +1087,7 @@ export default {
     },
     async drainPostQueue() {
       if (
-        !this.active ||
+        !this.viewActive ||
         this.disposed ||
         this.detailsPaused ||
         this.detailsRequest ||
@@ -985,14 +1102,15 @@ export default {
         while (
           this.postDetailQueue.length &&
           !controller.signal.aborted &&
-          this.active &&
+          this.viewActive &&
           !this.detailsPaused
         ) {
           const queueIndex =
             this.section === 'post'
               ? 0
-              : this.postDetailQueue.findIndex((id: string) =>
-                  this.postRuntime.prefetchedIds.has(id),
+              : this.postDetailQueue.findIndex(
+                  (id: string) =>
+                    this.postRuntime.prefetchedIds.has(id) || this.postRuntime.explicit.has(id),
                 )
           if (queueIndex < 0) {
             return
@@ -1004,25 +1122,28 @@ export default {
             continue
           }
           this.postDetailStates[item.id] = 'loading'
+          const runtime = this.postRuntime
+          const read = new AbortController()
+          runtime.reads.set(item.id, read)
+          const abort = () => read.abort()
+          controller.signal.addEventListener('abort', abort, { once: true })
           try {
-            const detail = await fetchFollowingPostDetail(
-              item,
-              accountId,
-              controller.signal,
-              partial => {
-                if (
-                  !this.disposed &&
-                  !controller.signal.aborted &&
-                  this.detailsRequest === controller &&
-                  this.accountId === accountId
-                ) {
-                  this.queuePostDetail(partial)
-                }
-              },
-            )
+            const detail = await fetchFollowingPostDetail(item, accountId, read.signal, partial => {
+              if (
+                !this.disposed &&
+                !read.signal.aborted &&
+                this.detailsRequest === controller &&
+                this.accountId === accountId
+              ) {
+                this.queuePostDetail(partial)
+              }
+            })
+            if (read.signal.aborted && !controller.signal.aborted) {
+              continue
+            }
             if (
               this.disposed ||
-              controller.signal.aborted ||
+              read.signal.aborted ||
               this.detailsRequest !== controller ||
               this.accountId !== accountId
             ) {
@@ -1033,11 +1154,7 @@ export default {
             this.postDetailStates[item.id] =
               detail.postContentStatus === 'unavailable' ? 'unavailable' : 'loaded'
           } catch (error) {
-            if (
-              !this.disposed &&
-              !controller.signal.aborted &&
-              this.detailsRequest === controller
-            ) {
+            if (!this.disposed && !read.signal.aborted && this.detailsRequest === controller) {
               this.preservePostPosition()
               this.postDetailStates[item.id] = 'failed'
               this.detailFailureCount++
@@ -1054,10 +1171,27 @@ export default {
                 controller.abort()
               }
             }
+          } finally {
+            controller.signal.removeEventListener('abort', abort)
+            if (runtime.reads.get(item.id) === read) {
+              runtime.reads.delete(item.id)
+              if (!read.signal.aborted || !this.detailsPaused) {
+                runtime.explicit.delete(item.id)
+              }
+            }
           }
           // Limit request bursts while scrolling or checking a large set of hidden posts.
-          if (!controller.signal.aborted) {
-            await new Promise(resolve => window.setTimeout(resolve, 500))
+          if (!read.signal.aborted) {
+            await new Promise<void>(resolve => {
+              let timer: number
+              const resume = () => {
+                controller.signal.removeEventListener('abort', resume)
+                window.clearTimeout(timer)
+                resolve()
+              }
+              timer = window.setTimeout(resume, 500)
+              controller.signal.addEventListener('abort', resume, { once: true })
+            })
           }
         }
       }
@@ -1081,9 +1215,7 @@ export default {
       }
     },
     progressFor(item: FollowingItem) {
-      // Access the reactive revision so progress updates rerender the current cards.
-      this.revision
-      return getProgressStore().get(item.video.bvid)
+      return this.videoProgress.get(item.video.bvid)
     },
     unfinishedVideos(items: FollowingItem[]) {
       return uniqueVideos(items).filter(
@@ -1107,9 +1239,7 @@ export default {
     },
     watchlaterErrorFor(item: FollowingItem): string {
       const error = this.singleErrors[item.video.bvid]
-      return error && this.watchlaterAids.has(item.video.aid) !== error.queued
-        ? error.message
-        : ''
+      return error && this.watchlaterAids.has(item.video.aid) !== error.queued ? error.message : ''
     },
     cancelSingleRequests() {
       Object.values(this.singleRequests).forEach((controller: AbortController) =>
@@ -1134,9 +1264,12 @@ export default {
     scheduleWatchlaterSync() {
       window.clearTimeout(this.watchlaterRefreshTimer)
       this.lastWatchlaterSync = 0
+      if (!this.viewActive || this.disposed) {
+        return
+      }
       this.watchlaterRefreshTimer = window.setTimeout(() => {
         this.watchlaterRefreshTimer = null
-        if (!this.active || this.disposed) {
+        if (!this.viewActive || this.disposed) {
           return
         }
         this.watchlaterRequest?.abort()
@@ -1152,7 +1285,7 @@ export default {
         this.batchBusy ||
         this.singleRequests[video.bvid] ||
         this.watchlaterAids.has(video.aid) === queued ||
-        !this.active ||
+        !this.viewActive ||
         this.disposed
       ) {
         return
@@ -1194,7 +1327,13 @@ export default {
     },
     async addToWatchlater(items: FollowingItem[]) {
       const videos = uniqueVideos(items)
-      if (this.batchBusy || this.singleBusy || !videos.length || !this.active || !this.accountId) {
+      if (
+        this.batchBusy ||
+        this.singleBusy ||
+        !videos.length ||
+        !this.viewActive ||
+        !this.accountId
+      ) {
         return
       }
       if ((getUID() || '') !== this.accountId) {
@@ -1267,7 +1406,7 @@ export default {
       }
     },
     async syncWatchlater() {
-      if (!this.active || !this.accountId || this.watchlaterLoading || this.disposed) {
+      if (!this.viewActive || !this.accountId || this.watchlaterLoading || this.disposed) {
         return
       }
       if ((getUID() || '') !== this.accountId) {
@@ -1304,7 +1443,7 @@ export default {
       }
     },
     onFocus() {
-      if (!this.active) {
+      if (!this.viewActive) {
         return
       }
       const accountId = getUID() || ''
@@ -1343,6 +1482,9 @@ export default {
       this.addingBvids = []
       this.postDetailStates = {}
       this.postRuntime.prefetchedIds.clear()
+      selectFeedAccount(getUID() || '')
+      this.postRuntime.remainingPages = 0
+      this.postRuntime.resumeHistory = false
       this.disconnectFeedObservers()
       this.detailsPaused = false
       this.detailFailureCount = 0
@@ -1378,17 +1520,18 @@ export default {
       )
     },
     async loadPages(count = 1) {
-      if (!this.active || this.loading || !this.hasMore || !this.accountId || this.disposed) {
+      if (!this.viewActive || this.loading || !this.hasMore || !this.accountId || this.disposed) {
         return
       }
       const controller = new AbortController()
       this.request = controller
+      this.postRuntime.remainingPages = count
       this.loading = true
       this.error = ''
       this.autoLoadArmed = false
       try {
-        for (let page = 0; page < count && this.hasMore && this.active; page++) {
-          const trace = runtimeDiagnostics.isEnabled() && this.pagesLoaded < 4
+        for (let page = 0; page < count && this.hasMore && this.viewActive; page++) {
+          const trace = runtimeDiagnostics.isEnabled()
           const requestedAt = trace ? performance.now() : 0
           const result = await fetchFollowingPage(this.offset, controller.signal)
           if (this.disposed || this.request !== controller || controller.signal.aborted) {
@@ -1399,19 +1542,13 @@ export default {
             throw new Error('登录账号已变化，请刷新动态。')
           }
           const receivedAt = trace ? performance.now() : 0
-          const byId = new Map<string, FollowingItem>(
-            this.items.map((item: FollowingItem) => [item.id, item]),
-          )
-          result.items.forEach((item: FollowingItem) => {
-            const previous = byId.get(item.id)
-            byId.set(item.id, previous ? mergeFollowingItem(previous, item) : item)
-          })
-          this.items = [...byId.values()].sort(
-            (a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id),
-          )
+          const finishMerge = startRuntimeWork('feed-merge')
+          this.items = this.postRuntime.index.update(this.items, result.items)
+          finishMerge(this.items.length)
           this.hasMore = result.hasMore && result.offset !== this.offset
           this.offset = result.offset
           this.pagesLoaded++
+          this.postRuntime.remainingPages--
           if (this.pagesLoaded <= 4) {
             this.prefetchPostBodies()
           }
@@ -1420,13 +1557,19 @@ export default {
             const pageNumber = this.pagesLoaded
             const itemCount = this.items.length
             this.$nextTick(() => {
-              if (!this.disposed && !controller.signal.aborted) {
+              const flushWaitMs = Math.round(performance.now() - updatedAt)
+              const updateMs = Math.round(updatedAt - receivedAt)
+              if (
+                !this.disposed &&
+                !controller.signal.aborted &&
+                (pageNumber <= 4 || updateMs >= 50 || flushWaitMs >= 100)
+              ) {
                 recordRuntimeDiagnostic('home-feed-page-flushed', {
                   page: pageNumber,
                   items: itemCount,
                   requestMs: Math.round(receivedAt - requestedAt),
-                  updateMs: Math.round(updatedAt - receivedAt),
-                  flushWaitMs: Math.round(performance.now() - updatedAt),
+                  updateMs,
+                  flushWaitMs,
                 })
               }
             })
@@ -1439,6 +1582,7 @@ export default {
         }
       } finally {
         if (this.request === controller) {
+          this.postRuntime.remainingPages = 0
           this.loading = false
           this.request = null
           this.$nextTick(this.installObservers)
@@ -1447,13 +1591,15 @@ export default {
     },
     async syncHistory(extended = false) {
       this.historyRequest?.abort()
-      if (!this.active || !this.accountId) {
+      if (!this.viewActive || !this.accountId) {
         this.historyLoading = false
         this.historyError = ''
         return
       }
       const controller = new AbortController()
       this.historyRequest = controller
+      this.postRuntime.extendedHistory = extended
+      this.postRuntime.resumeHistory = false
       this.historyLoading = true
       this.historyError = ''
       try {

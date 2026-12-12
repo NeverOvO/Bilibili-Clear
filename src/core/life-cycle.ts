@@ -1,4 +1,4 @@
-import { childList } from './observer'
+import { childListSubtree } from './observer'
 
 /**
  * `<head>`载入后运行
@@ -9,7 +9,8 @@ export const headLoaded = <T>(callback: () => T) =>
     if (document.head !== null) {
       resolve(callback())
     } else {
-      const [observer] = childList(document.documentElement, () => {
+      // A document-start userscript may run before <html> itself is parsed.
+      childListSubtree(document, (_, observer) => {
         if (document.head !== null) {
           observer.disconnect()
           resolve(callback())

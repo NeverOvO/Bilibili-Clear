@@ -35,12 +35,20 @@ import * as themeColor from '@/core/theme-color'
 import * as ui from '@/ui'
 import { componentApis } from '@/components/api'
 import { pluginApis } from '@/plugins/api'
-import { runtimeDiagnostics } from '@/core/performance/runtime-diagnostics'
+import {
+  runtimeDiagnostics,
+  recordRuntimeDiagnostic,
+  startRuntimeWork,
+} from '@/core/performance/runtime-diagnostics'
 
 /**
  * 核心API
  */
 export const coreApis = {
+  // Independent registry builds resolve @/core/<path> against this namespace.
+  performance: {
+    runtimeDiagnostics: { runtimeDiagnostics, recordRuntimeDiagnostic, startRuntimeWork },
+  },
   runtimeDiagnostics,
   ajax,
   cdnTypes,

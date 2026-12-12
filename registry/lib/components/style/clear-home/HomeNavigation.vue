@@ -101,6 +101,8 @@ export default defineComponent({
   },
   mounted() {
     document.addEventListener('visibilitychange', this.syncActivity)
+    window.addEventListener('pagehide', this.pauseRefresh)
+    window.addEventListener('pageshow', this.syncActivity)
     window.addEventListener('focus', this.refreshMessages)
     this.syncActivity()
   },
@@ -108,6 +110,8 @@ export default defineComponent({
     this.disposed = true
     this.pauseRefresh()
     document.removeEventListener('visibilitychange', this.syncActivity)
+    window.removeEventListener('pagehide', this.pauseRefresh)
+    window.removeEventListener('pageshow', this.syncActivity)
     window.removeEventListener('focus', this.refreshMessages)
   },
   methods: {

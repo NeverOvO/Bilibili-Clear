@@ -10,6 +10,12 @@ html.clear-shorts-active {
   .international-footer, .bili-header-m, .bili-feed4, .bili-footer,
   .custom-navbar, .custom-navbar-settings { display: none !important; }
 }
+.clear-home-recovery {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10001;
+  max-width: 90vw; padding: 14px 18px; color: var(--ch-ink); background: var(--ch-paper);
+  border: 1px solid var(--ch-line); border-radius: 10px;
+  button { color: var(--ch-accent); text-decoration: underline; }
+}
 .clear-home-root {
   --clear-home-toolbar-height: 64px;
   --ch-paper: #fff;
@@ -145,6 +151,7 @@ html.clear-shorts-active {
   > span { font-size: 12px; font-weight: 400; color: var(--ch-muted); }
 }
 .clear-video-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 18px; }
+.clear-video-grid + .clear-video-grid { margin-top: 26px; }
 .clear-video-tile {
   position: relative; min-width: 0;
   &.is-selectable .clear-video-cover { outline: 2px solid var(--ch-line); outline-offset: 2px; }
@@ -243,6 +250,7 @@ body.dark .clear-lottery-filter[aria-pressed='true'] {
   .clear-batch-toolbar { padding: 12px; }
   .clear-batch-actions { width: 100%; }
   .clear-batch-actions button { padding: 7px 10px; font-size: 12px; }
+  .clear-video-grid + .clear-video-grid { margin-top: 24px; }
   .clear-video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
 }
 @media (max-width: 380px) {

@@ -5,7 +5,7 @@
   align-items: start;
   gap: 20px;
 }
-.clear-post-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.clear-post-column, .clear-post-block { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .clear-post {
   --clear-post-surface: var(--ch-paper);
   display: flex; flex-direction: column; max-height: calc(200vh - 32px); max-height: calc(200svh - 32px);
@@ -13,6 +13,7 @@
   min-width: 0; padding: 18px; border: 1px solid var(--ch-line); border-radius: 12px;
   background: var(--ch-paper); box-shadow: 0 3px 13px #263c4c0d, 0 1px 2px #263c4c08;
   transition: border-color .16s ease, box-shadow .16s ease;
+  &.is-expanded { max-height: none; }
   &:hover, &:focus-within { border-color: var(--ch-accent); box-shadow: 0 5px 18px #263c4c18; }
   &.has-lottery {
     --clear-post-tint: #fb729910;
@@ -113,6 +114,7 @@
 .clear-post-link { display: inline-block; font-size: 13px; color: var(--ch-accent) !important; }
 .clear-post-footer { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--ch-line); }
 .clear-post-truncated {
+  border: 0; text-align: left;
   display: block; flex-basis: 100%; padding: 8px 10px; border-radius: 6px;
   background: var(--ch-soft); color: var(--ch-accent) !important; font-size: 13px; font-weight: 550;
   &:hover { text-decoration: underline; }

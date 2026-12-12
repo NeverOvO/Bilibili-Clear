@@ -1,3 +1,4 @@
+import * as feedCache from '../registry/lib/components/style/clear-home/feed-cache'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -70,6 +71,115 @@ const video = (pubTs: number = Math.floor(Date.now() / 1000)) => ({
   },
 })
 
+test('feed reads share identical work, cancel individually, and release failed entries', async () => {
+  const read = load('feed-requests.ts', {}, {}).createFeedReadPool(1)
+  const first = new AbortController()
+  const other = new AbortController()
+  const waiting = new AbortController()
+  const responseGate = deferred<string>()
+  let runs = 0
+  let network: AbortSignal
+  const start = (signal: AbortSignal) => {
+    runs++
+    network = signal
+    return responseGate.promise
+  }
+  const one = read('1:page', first.signal, start)
+  const two = read('1:page', other.signal, start)
+  const queued = read('2:page', waiting.signal, start)
+  assert.equal(runs, 1)
+  first.abort()
+  waiting.abort()
+  await assert.rejects(one, { name: 'AbortError' })
+  await assert.rejects(queued, { name: 'AbortError' })
+  assert.equal(network.aborted, false)
+  responseGate.resolve('loaded')
+  assert.equal(await two, 'loaded')
+  assert.equal(runs, 1)
+  await assert.rejects(
+    read('1:page', other.signal, async () => {
+      throw new Error('request failed')
+    }),
+    /request failed/,
+  )
+  assert.equal(await read('1:page', other.signal, async () => 'retry'), 'retry')
+})
+
+test('a confirmed cursor batch cannot share login confirmation across batches or accounts', async () => {
+  let uid = '1'
+  let confirmations = 0
+  const api = load(
+    'following.ts',
+    {
+      './feed-cache': load('feed-cache.ts', {}, {}),
+      './feed-requests': load('feed-requests.ts', {}, {}),
+      '@/core/utils': { getUID: () => uid },
+      '@/components/feeds/api': { getFeedsUrl: () => 'https://api.bilibili.com/feed' },
+    },
+    {
+      window: timers,
+      fetch: async (url: string) => {
+        if (url.endsWith('/nav')) {
+          confirmations++
+          return response({ isLogin: true, mid: Number(uid) })
+        }
+        return response({ items: [], has_more: false, offset: '' })
+      },
+    },
+  )
+  const batch = new AbortController()
+  await api.fetchFollowingPage('', batch.signal)
+  await api.fetchFollowingPage('second', batch.signal)
+  assert.equal(confirmations, 1)
+  await api.fetchFollowingPage('third', new AbortController().signal)
+  assert.equal(confirmations, 2)
+  uid = '2'
+  await assert.rejects(api.fetchFollowingPage('fourth', batch.signal), { kind: 'account-changed' })
+})
+
+test('feed blocks share an observer and release it with the last block', () => {
+  let observations = 0
+  let disconnects = 0
+  let dispatch: (entries: object[]) => void
+  const { observeFeedBlock } = load(
+    'feed-window.ts',
+    {
+      '@/core/observer': {
+        visibleInside: (
+          _targets: unknown[],
+          _root: object,
+          _margin: string,
+          notify: typeof dispatch,
+        ) => {
+          observations++
+          dispatch = notify
+          return [
+            {
+              observe: () => undefined,
+              unobserve: () => undefined,
+              disconnect: () => disconnects++,
+            },
+          ]
+        },
+      },
+    },
+    { IntersectionObserver: class {} },
+  )
+  const shell = {}
+  const a = { closest: () => shell }
+  const b = { closest: () => shell }
+  const hits: string[] = []
+  const stopA = observeFeedBlock(a, () => hits.push('a'))
+  const stopB = observeFeedBlock(b, () => hits.push('b'))
+  assert.equal(observations, 1)
+  stopA()
+  dispatch([{ target: a }, { target: b }])
+  assert.deepEqual(hits, ['b'])
+  assert.equal(disconnects, 0)
+  stopB()
+  assert.equal(disconnects, 1)
+})
+
 test('following feed rejects invalid dates and external cover URLs while preserving text as data', async () => {
   const invalid = video(1e308)
   invalid.id_str = '1002'
@@ -77,6 +187,8 @@ test('following feed rejects invalid dates and external cover URLs while preserv
   const api = load(
     'following.ts',
     {
+      './feed-cache': load('feed-cache.ts', {}, {}),
+      './feed-requests': load('feed-requests.ts', {}, {}),
       '@/core/utils': { getUID: () => '1' },
       '@/components/feeds/api': { getFeedsUrl: () => 'https://api.bilibili.com/feed' },
     },
@@ -101,6 +213,8 @@ test('following feed rejects an account change during a cursor request', async (
   const api = load(
     'following.ts',
     {
+      './feed-cache': load('feed-cache.ts', {}, {}),
+      './feed-requests': load('feed-requests.ts', {}, {}),
       '@/core/utils': { getUID: () => uid },
       '@/components/feeds/api': { getFeedsUrl: () => 'https://api.bilibili.com/feed' },
     },
@@ -132,6 +246,8 @@ test('post hydration retains full paragraphs from array modules with null placeh
   const api = load(
     'following.ts',
     {
+      './feed-cache': load('feed-cache.ts', {}, {}),
+      './feed-requests': load('feed-requests.ts', {}, {}),
       '@/core/utils': { getUID: () => '1' },
       '@/components/feeds/api': {},
     },
@@ -204,10 +320,10 @@ const progressEnvironment = (savedRecords: any[] = []) => {
     {
       '@/core/utils': { getUID: () => uid, dq: () => media },
       '@/core/observer': {
-        childListSubtree: (_target: unknown, callback: () => void) => {
+        observeMediaTree: (_target: unknown, callback: () => void) => {
           observerCallback = callback
           callback()
-          return [{ disconnect: () => undefined }]
+          return { disconnect: () => undefined }
         },
         urlChange: (callback: () => void) => callback(),
         videoChange: () => undefined,
@@ -450,4 +566,118 @@ test('watch-later batch skips existing items and submits latest publications fir
   ])
   assert.deepEqual(submitted, [8, 7])
   assert.deepEqual(plain(result), { added: [8, 7], existing: [9], failed: [], cancelled: false })
+})
+
+test('feed caches evict by recent use, do not extend TTL and reset on account changes', t => {
+  let time = 10
+  t.mock.method(Date, 'now', () => time)
+  const cache = feedCache.createFeedCache<boolean>(2, 50)
+  cache.set('a', false)
+  cache.set('b', true)
+  time = 40
+  assert.equal(cache.get('a'), false)
+  cache.set('c', true)
+  assert.equal(cache.get('b'), undefined)
+  time = 60
+  assert.equal(cache.get('a'), undefined)
+  assert.equal(cache.get('c'), true)
+  feedCache.selectFeedAccount('1')
+  feedCache.relations.set('2', true)
+  feedCache.naturalSizes.set('cover', { width: 5, height: 3 })
+  feedCache.selectFeedAccount('9')
+  assert.equal(feedCache.naturalSizes.get('cover'), undefined)
+  assert.equal(feedCache.relations.get('2'), undefined)
+})
+
+test('width changes rebuild at most one offscreen block per frame and skip removed blocks', () => {
+  const frames: Array<() => void> = []
+  let resize: (entries: unknown[]) => void
+  const observer = {
+    observe: () => undefined,
+    unobserve: () => undefined,
+    disconnect: () => undefined,
+  }
+  const { observeFeedBlock, invalidateFeedBlock } = load(
+    'feed-window.ts',
+    {
+      '@/core/observer': {
+        visibleInside: () => [observer],
+        sizeChange(_targets, callback) {
+          resize = callback
+          return [observer]
+        },
+      },
+    },
+    {
+      IntersectionObserver: class {},
+      ResizeObserver: class {},
+      requestAnimationFrame: (callback: () => void) => frames.push(callback),
+      cancelAnimationFrame: () => undefined,
+    },
+  )
+  const shell = {}
+  const elements = [1, 2, 3].map(() => ({ closest: () => shell }))
+  const called: number[] = []
+  const off = elements.map((element, index) =>
+    observeFeedBlock(
+      element,
+      () => undefined,
+      () => {
+        called.push(index)
+        return true
+      },
+    ),
+  )
+  resize(elements.map(target => ({ target, contentRect: { width: 700 } })))
+  assert.equal(frames.length, 1)
+  frames.shift()()
+  assert.deepEqual(called, [0])
+  off[1]()
+  frames.shift()()
+  assert.deepEqual(called, [0, 2])
+  invalidateFeedBlock(elements[0])
+  frames.shift()()
+  assert.deepEqual(called, [0, 2, 0])
+  off[0]()
+  off[2]()
+})
+
+test('hidden native previews pause without touching controls, audible videos or header media', () => {
+  const doc = new EventTarget()
+  const makePreview = (muted: boolean, controls: boolean, matches = true) => ({
+    muted,
+    controls,
+    autoplay: true,
+    preload: 'auto',
+    paused: false,
+    matches: () => matches,
+    getAttribute: () => 'auto',
+    setAttribute(_name: string, value: string) {
+      this.preload = value
+    },
+    pause() {
+      this.paused = true
+    },
+  })
+  const preview = makePreview(true, false)
+  const others = [
+    makePreview(false, false),
+    makePreview(true, true),
+    makePreview(true, false, false),
+  ]
+  const { pauseHomePreviews } = load(
+    'native-home.ts',
+    {},
+    {
+      document: Object.assign(doc, { querySelectorAll: () => [preview, ...others] }),
+    },
+  )
+  const restore = pauseHomePreviews()
+  assert.equal(preview.paused, true)
+  assert.equal(preview.preload, 'none')
+  assert.equal(preview.autoplay, false)
+  assert.ok(others.every(item => !item.paused && item.autoplay && item.preload === 'auto'))
+  restore()
+  assert.equal(preview.autoplay, true)
+  assert.equal(preview.preload, 'auto')
 })

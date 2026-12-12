@@ -6,6 +6,8 @@ import {
 } from '@/core/settings'
 import { contentLoaded, fullyLoaded } from '@/core/life-cycle'
 import { LoadingMode } from '@/core/loading-mode'
+import { recordRuntimeDiagnostic, startRuntimeWork } from '@/core/performance/runtime-diagnostics'
+import { matchUrlPattern } from '@/core/utils'
 import { Widget } from '@/components/widget'
 import { ComponentMetadata } from './types'
 import { getBuiltInComponents, isBuiltInComponent } from './built-in-components'
@@ -43,26 +45,43 @@ const loadWidget = async (component: ComponentMetadata) => {
     const { addData } = await import('@/plugins/data')
     const { WidgetsPlugin } = await import('./settings-panel')
     addData(WidgetsPlugin, (widgets: Widget[]) => {
-      if (widgets.find(w => w.name === widget.name)) {
+      if (!isComponentEnabled(component) || widgets.some(w => w.name === widget.name)) {
         return
       }
       const { urlInclude, urlExclude } = widget
       if (component.urlInclude) {
         if (urlInclude) {
-          urlInclude.push(...component.urlInclude)
+          widget.urlInclude = [...urlInclude, ...component.urlInclude]
         } else {
           widget.urlInclude = [...component.urlInclude]
         }
       }
       if (component.urlExclude) {
         if (urlExclude) {
-          urlExclude.push(...component.urlExclude)
+          widget.urlExclude = [...urlExclude, ...component.urlExclude]
         } else {
           widget.urlExclude = [...component.urlExclude]
         }
       }
       widgets.push(widget)
     })
+  }
+}
+const removeWidget = async (component: ComponentMetadata) => {
+  if (!component.widget) {
+    return
+  }
+  const { getData } = await import('@/plugins/data')
+  const { WidgetsPlugin } = await import('./settings-panel')
+  if (isComponentEnabled(component)) {
+    return
+  }
+  const [widgets] = getData(WidgetsPlugin) as [Widget[]]
+  if (widgets) {
+    const index = widgets.findIndex(widget => widget.name === getComponentWidgetName(component))
+    if (index !== -1) {
+      widgets.splice(index, 1)
+    }
   }
 }
 /** 已加载的组件可以用 name 检索其导出对象 */
@@ -83,18 +102,43 @@ export const importComponent = <ComponentExportType>(
  * @param component 组件信息
  */
 export const loadComponent = async (component: ComponentMetadata) => {
-  const { componentLoadTrace } = await import('@/core/performance/component-trace')
-  const { matchUrlPattern } = await import('@/core/utils')
-  const { coreApis } = await import('@/core/core-apis')
-  await componentLoadTrace(component)
-  const load = async () => {
-    loadWidget(component)
-    const data = await component.entry({
+  let loading: Promise<void> | undefined
+  const start = async () => {
+    const { coreApis } = await import('@/core/core-apis')
+    if (getGeneralSettings().devMode) {
+      const { componentLoadTrace } = await import('@/core/performance/component-trace')
+      await componentLoadTrace(component)
+    }
+    if (!isComponentEnabled(component)) {
+      return
+    }
+    const context = {
       settings: getComponentSettings(component),
       metadata: component,
       coreApis,
-    })
+    }
+    const finish = startRuntimeWork('component-entry', component.name)
+    let result: ReturnType<typeof component.entry>
+    try {
+      result = component.entry(context)
+    } finally {
+      finish()
+    }
+    const data = await result
     loadedComponents[component.name] = (data as any) || {}
+    // A user can turn a feature off while its asynchronous entry is still loading.
+    if (component.reload && component.unload && !isComponentEnabled(component)) {
+      await component.unload()
+      await removeWidget(component)
+    } else if (component.widget) {
+      await loadWidget(component)
+    }
+  }
+  const load = () => {
+    loading ??= start().finally(() => {
+      loading = undefined
+    })
+    return loading
   }
   if (component.reload && component.unload) {
     addComponentListener(component.name, async (enable: boolean) => {
@@ -107,30 +151,27 @@ export const loadComponent = async (component: ComponentMetadata) => {
       if (component.urlInclude && component.urlInclude.every(lodash.negate(matchUrlPattern))) {
         return
       }
-      if (component.name in loadedComponents) {
-        if (enable && component.reload) {
-          component.reload()
-          if (component.widget) {
-            loadWidget(component)
-          }
-        }
-        if (!enable && component.unload) {
-          component.unload()
-          if (component.widget) {
-            const { getData } = await import('@/plugins/data')
-            const { WidgetsPlugin } = await import('./settings-panel')
-            const [widgets] = getData(WidgetsPlugin) as [Widget[]]
-            if (widgets) {
-              const widgetName = getComponentWidgetName(component)
-              const index = widgets.findIndex(w => w.name === widgetName)
-              if (index !== -1) {
-                widgets.splice(index, 1)
-              }
+      try {
+        if (component.name in loadedComponents) {
+          if (enable && component.reload) {
+            await component.reload()
+            if (component.widget) {
+              await loadWidget(component)
             }
           }
+          if (!enable && component.unload) {
+            try {
+              await component.unload()
+            } finally {
+              await removeWidget(component)
+            }
+          }
+        } else if (enable) {
+          await load()
         }
-      } else if (enable) {
-        await load()
+      } catch (error) {
+        recordRuntimeDiagnostic('component-failed', { phase: enable ? 'enable' : 'disable' }, true)
+        console.error('功能切换失败', component.name, error)
       }
     })
   }
@@ -146,6 +187,15 @@ const loadComponentStage = async (
   const results = await Promise.allSettled(components.map(loader))
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
+      const component = components[index]
+      recordRuntimeDiagnostic(
+        'component-failed',
+        {
+          phase: 'startup',
+          ...(isBuiltInComponent(component.name) ? { feature: component.name } : {}),
+        },
+        true,
+      )
       console.error(message, {
         componentName: components[index].name,
         error: result.reason,
@@ -196,9 +246,8 @@ export const loadAllComponents = async () => {
       .then(() => loadComponentStage(loadComponent, '加载组件失败。'))
       .then(async () => {
         if (generalSettings.devMode) {
-          const { componentLoadTime, componentResolveTime } = await import(
-            '@/core/performance/component-trace'
-          )
+          const { componentLoadTime, componentResolveTime } =
+            await import('@/core/performance/component-trace')
           const { logStats } = await import('@/core/performance/stats')
           logStats('components block', componentLoadTime)
           logStats('components resolve', componentResolveTime)

@@ -1,3 +1,5 @@
+import { createFeedIndex } from '../registry/lib/components/style/clear-home/feed-index'
+import * as feedCache from '../registry/lib/components/style/clear-home/feed-cache'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -74,6 +76,8 @@ const apiEnvironment = (fetch: (url: string, options?: any) => Promise<any>) => 
   const api = load(
     'following.ts',
     {
+      './feed-cache': load('feed-cache.ts', {}),
+      './feed-requests': load('feed-requests.ts', {}),
       '@/core/utils': { getUID: () => uid },
       '@/components/feeds/api': {
         getFeedsUrl: (_type, offset) => `https://api.bilibili.com/feed?offset=${offset}`,
@@ -317,11 +321,17 @@ const feedEnvironment = () => {
     {
       '@/core/utils': { getUID: () => uid },
       '@/core/observer': {},
-      '@/core/performance/runtime-diagnostics': { runtimeDiagnostics: { isEnabled: () => false } },
+      '@/core/performance/runtime-diagnostics': {
+        runtimeDiagnostics: { isEnabled: () => false },
+        startRuntimeWork: () => () => undefined,
+      },
       './following': following,
+      './feed-index': { createFeedIndex },
+      './feed-cache': feedCache,
       './runtime': {},
       './watchlater': {},
       './post-filter': load('post-filter.ts', {}),
+      './FeedBlock.vue': {},
       './VideoTile.vue': {},
       './PostDay.vue': {},
       './LotteryDialog.vue': {},
@@ -468,4 +478,100 @@ test('rate limiting pauses both workers and leaves the cancelled peer retryable'
   assert.equal(view.postDetailQueue.includes('1002'), true)
   await view.drainPostQueue()
   assert.equal(calls, 2)
+})
+
+test('feed index keeps video identity on body changes and reorders overlapping cursor pages', () => {
+  const { following } = feedEnvironment()
+  const index = createFeedIndex(following.mergeFollowingItem)
+  const first = post({ id: '5', timestamp: 20, kind: 'video', video: { aid: 5, bvid: 'BV5' } })
+  const second = post({ id: '4', timestamp: 10 })
+  const snapshot = index.update([], [second, first] as any)
+  assert.deepEqual(
+    snapshot.map(item => item.id),
+    ['5', '4'],
+  )
+  const { videos } = index.read(snapshot)
+  const detail = index.update(snapshot, [{ ...snapshot[1], text: 'body' }], true)
+  assert.equal(index.read(detail).videos, videos)
+  assert.equal(detail[1].text, 'body')
+  assert.equal(snapshot[1].text, '')
+  const tail = index.update(detail, [
+    post({ id: '2', timestamp: 6 }),
+    post({ id: '3', timestamp: 6 }),
+  ] as any)
+  const next = index.update(tail, [
+    post({ id: '6', timestamp: 15 }),
+    { ...first, id: '7', timestamp: 30 },
+    second,
+  ] as any)
+  assert.deepEqual(
+    next.map(item => item.id),
+    ['7', '5', '6', '4', '3', '2'],
+  )
+  assert.deepEqual(
+    index.read(next).videos.map(item => item.id),
+    ['7'],
+  )
+  assert.equal(index.read(next).posts.get('4').text, 'body')
+  assert.equal(index.update(next, [post({ id: 'unknown' })] as any, true), next)
+  assert.equal(index.read([]).posts.size, 0)
+})
+
+test('fast scrolling drops stale reads without losing manual requests or marking them failed', async () => {
+  const { view, following } = feedEnvironment()
+  view.items = [post(), post({ id: '1002' }), post({ id: '1003' }), post({ id: '1004' })]
+  view.section = 'post'
+  const started: string[] = []
+  const cancelled: string[] = []
+  following.fetchFollowingPostDetail = async (item, _account, signal) => {
+    started.push(item.id)
+    if (item.id === '1001') {
+      await new Promise((_resolve, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            cancelled.push(item.id)
+            reject(new DOMException('Abort', 'AbortError'))
+          },
+          { once: true },
+        )
+      })
+    }
+    return { ...item, text: 'loaded', postContentStatus: 'resolved', lotteryChecked: true }
+  }
+  view.enqueuePostBodies(view.items)
+  const running = view.drainPostQueue()
+  view.loadPostBodies(view.items[1])
+  view.postRuntime.nearbyCards.set('1004', {})
+  view.trimPostReads()
+  await running
+  assert.deepEqual(cancelled, ['1001'])
+  assert.deepEqual(started, ['1001', '1002', '1004'])
+  assert.equal(view.postDetailStates['1001'], undefined)
+  assert.equal(view.postDetailStates['1002'], 'loaded')
+  assert.equal(view.postDetailStates['1003'], undefined)
+  assert.equal(view.detailFailureCount, 0)
+  assert.equal(view.postRuntime.reads.size, 0)
+  view.enqueuePostBodies([view.items[0]])
+  assert.deepEqual(plain(view.postDetailQueue), ['1001'])
+})
+
+test('lottery checks and first-page warming have independent cancellation scopes', () => {
+  const { view } = feedEnvironment()
+  view.items = Array.from({ length: 12 }, (_, i) => post({ id: String(1001 + i) }))
+  view.drainPostQueue = () => undefined
+  view.prefetchPostBodies()
+  assert.equal(view.postDetailQueue.length, 6)
+  view.section = 'post'
+  view.lotteryOnly = true
+  view.loadPostBodies()
+  view.trimPostReads()
+  assert.equal(view.postDetailQueue.length, 12)
+  view.section = 'video'
+  view.trimPostReads()
+  assert.equal(view.postDetailQueue.length, 6)
+  view.section = 'post'
+  view.lotteryOnly = false
+  view.trimPostReads()
+  assert.equal(view.postDetailQueue.length, 0)
 })

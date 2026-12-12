@@ -68,7 +68,7 @@ const apiRequest = async (path: string, accountId: string, signal?: AbortSignal)
     return json.data
   } catch (error) {
     if (timedOut) {
-      throw new Error('B 站推荐请求超时，请稍后重试。')
+      throw new Error('B 站推荐请求超时，请稍后重试。', { cause: error })
     }
     throw error
   } finally {

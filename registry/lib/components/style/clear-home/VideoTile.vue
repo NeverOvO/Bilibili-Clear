@@ -118,8 +118,10 @@
       }}</a>
     </h3>
     <div class="clear-video-byline">
-      <a :href="authorUrl" target="_blank" rel="noopener noreferrer">{{ item.author.name }}</a
-      ><time :datetime="isoDate">{{ time }}</time>
+      <a :href="authorUrl" target="_blank" rel="noopener noreferrer">{{ item.author.name }}</a><time
+        :datetime="isoDate"
+        >{{ time }}</time
+      >
     </div>
   </article>
 </template>
@@ -139,7 +141,6 @@ const duration = (seconds: number) => {
 }
 export default {
   compatConfig: { MODE: 3 },
-  emits: ['select-toggle', 'watchlater-change'],
   props: {
     item: { type: Object as PropType<FollowingItem>, required: true },
     progress: { type: Object as PropType<WatchProgress>, default: undefined },
@@ -150,6 +151,7 @@ export default {
     pending: { type: Boolean, default: false },
     watchlaterError: { type: String, default: '' },
   },
+  emits: ['select-toggle', 'watchlater-change'],
   computed: {
     authorUrl(): string {
       return `https://space.bilibili.com/${this.item.author.id}`

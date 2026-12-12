@@ -13,6 +13,7 @@ const invalidStoredGroups = new Set<string>()
 let consumingImport = false
 let needsMigrationJournal = false
 let persistenceFailed = false
+let changedGroups: Set<string> | undefined
 
 // Migration moves records between groups, so partial persistence could otherwise lose data.
 export const canPersistSettingsGroup = () => !persistenceFailed && invalidStoredGroups.size === 0
@@ -54,10 +55,17 @@ export const readSettings = (defaults: Settings): Settings => {
       return mergeSettingsDefaults(undefined, defaults)
     }
     const migrated = migrateSettings(saved, manifest)
-    needsMigrationJournal = JSON.stringify(saved) !== JSON.stringify(migrated)
+    // Ignore object key order. Don't serialize entire user scripts and styles again on startup.
+    needsMigrationJournal = !lodash.isEqual(saved, migrated)
     saved = migrated
   }
-  return mergeSettingsDefaults(saved, defaults)
+  const merged = mergeSettingsDefaults(saved, defaults)
+  // Staged imports and cross-group migrations must still write the complete snapshot.
+  changedGroups =
+    consumingImport || needsMigrationJournal
+      ? undefined
+      : new Set(settingsStorageKeys.filter(key => !lodash.isEqual(saved[key], merged[key])))
+  return merged
 }
 
 export const persistInitialSettings = (settings: Settings) => {
@@ -83,7 +91,7 @@ export const persistInitialSettings = (settings: Settings) => {
       GM_setValue(pendingSettingsImportKey, snapshot)
     }
     for (const key of settingsStorageKeys) {
-      if (!canPersistSettingsGroup()) {
+      if (!canPersistSettingsGroup() || (changedGroups && !changedGroups.has(key))) {
         continue
       }
       GM_setValue(key, settings[key])

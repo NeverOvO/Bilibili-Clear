@@ -1,4 +1,4 @@
-import { childListSubtree } from '@/core/observer'
+import { observeMediaTree } from '@/core/observer'
 import { addStyle } from '@/core/style'
 import nativePlayerStyle from './native-player.scss'
 
@@ -46,6 +46,7 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
   let markedPath: HTMLElement[] = []
   let mediaAttempted = false
   let scanQueued = false
+  let poll: number | undefined
   let preloading = options.preload === true
   let desiredMuted = preloading
   let wantsPlayback = !preloading && !document.hidden
@@ -80,18 +81,7 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
     }
     emit({ playing: false })
   }
-  const stop = (message: string) => {
-    if (stopped || disposed) {
-      return
-    }
-    stopped = true
-    pause()
-    window.clearTimeout(startupTimeout)
-    emit({ error: message, needsGesture: false })
-    // A replacement page may already have its own unbound player. Release that
-    // browsing context too, so a terminal ownership error cannot keep it playing.
-    iframe.src = 'about:blank'
-  }
+  let stop: (message: string) => void
   const armStartupTimeout = () => {
     window.clearTimeout(startupTimeout)
     startupTimeout = window.setTimeout(() => {
@@ -273,6 +263,9 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
     playSequence++
     window.clearTimeout(playFeedbackTimer)
     mediaEvents.forEach(([name, handler]) => media?.removeEventListener(name, handler))
+    if (media && !media.isConnected && !media.paused) {
+      media.pause()
+    }
   }
   const ignoreControl = (event: Event) => {
     const target = event.target as Element | null
@@ -335,7 +328,7 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
       navigate(dy > 0 ? 1 : -1)
     }
   }
-  const clearDocument = () => {
+  function clearDocument() {
     observer?.disconnect()
     observer = undefined
     frameDocument?.removeEventListener('keydown', onKeydown, true)
@@ -361,6 +354,16 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
     }
     const nextPlayer = frameDocument.querySelector<HTMLElement>(playerSelector)
     if (!nextPlayer) {
+      if (player) {
+        unbindMedia()
+        media = undefined
+        player.classList.remove(playerClass)
+        markedPath.forEach(element => element.classList.remove(pathClass))
+        markedPath = []
+        player = undefined
+        emit({ ready: false, playing: false })
+        armStartupTimeout()
+      }
       return
     }
     if (nextPlayer !== player) {
@@ -392,6 +395,11 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
     const nextMedia =
       player.querySelector<HTMLVideoElement>(bwpMediaSelector) ||
       player.querySelector<HTMLVideoElement>(videoMediaSelector)
+    if (!nextMedia && media) {
+      unbindMedia()
+      media = undefined
+      emit({ playing: false })
+    }
     if (
       nextMedia &&
       typeof nextMedia.play === 'function' &&
@@ -430,7 +438,7 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
       Promise.resolve().then(scan)
     }
   }
-  const connectDocument = () => {
+  function connectDocument() {
     if (disposed || stopped) {
       return
     }
@@ -466,7 +474,19 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
         frameDocument.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
         frameDocument.addEventListener('touchend', onTouchEnd, { capture: true, passive: false })
         frameDocument.addEventListener('play', guardPreloadPlayback, true)
-        ;[observer] = childListSubtree(frameDocument.body, queueScan)
+        observer = observeMediaTree(frameDocument, queueScan)
+      } else if (player?.isConnected && style?.isConnected && media?.isConnected) {
+        // Poll ownership only. Media discovery is driven by the scoped observer.
+        if (!correctVideo()) {
+          return
+        }
+        if (
+          player.classList.contains(playerClass) &&
+          frameDocument.documentElement.classList.contains(frameClass) &&
+          markedPath.every(node => node.isConnected && node.classList.contains(pathClass))
+        ) {
+          return
+        }
       }
       frameDocument.documentElement.classList.add(frameClass)
       if (!style?.isConnected) {
@@ -477,8 +497,23 @@ export const mountNativePlayer = (iframe: HTMLIFrameElement, options: NativePlay
       stop('播放器页面未能在当前窗口打开，请使用原页播放。')
     }
   }
+  stop = (message: string) => {
+    if (stopped || disposed) {
+      return
+    }
+    stopped = true
+    pause()
+    window.clearTimeout(startupTimeout)
+    emit({ error: message, needsGesture: false })
+    window.clearInterval(poll)
+    iframe.removeEventListener('load', connectDocument)
+    clearDocument()
+    // A replacement page may already have its own unbound player. Release that
+    // browsing context too, so a terminal ownership error cannot keep it playing.
+    iframe.src = 'about:blank'
+  }
   iframe.addEventListener('load', connectDocument)
-  const poll = window.setInterval(connectDocument, 300)
+  poll = window.setInterval(connectDocument, 300)
   armStartupTimeout()
   if (/^BV[0-9A-Za-z]{10}$/.test(options.bvid)) {
     const url = new URL(`/video/${options.bvid}/`, 'https://www.bilibili.com')

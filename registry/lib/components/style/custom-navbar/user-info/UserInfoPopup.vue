@@ -23,7 +23,7 @@
           {{ privileges.coupons.received ? '已领取优惠券' : '领取优惠券' }}
         </div>
       </div>
-      <div class="level-info row">
+      <div v-if="userInfo.level_info" class="level-info row">
         <a
           target="_blank"
           title="等级"
@@ -43,7 +43,7 @@
           >{{ userInfo.level_info.current_exp }} / {{ userInfo.level_info.next_exp }}</span
         >
       </div>
-      <div class="level-progress separator">
+      <div v-if="userInfo.level_info" class="level-progress separator">
         <div class="level-progress-thumb" :style="levelProgressStyle"></div>
       </div>
       <div class="items">
@@ -73,7 +73,7 @@
         </a>
         <a class="item" target="_blank" href="https://pay.bilibili.com/bb_balance.html" title="B币">
           <VIcon icon="b-coin-outline" :size="20"></VIcon>
-          <span>{{ userInfo.wallet.bcoin_balance }}</span>
+          <span>{{ userInfo.wallet?.bcoin_balance ?? '—' }}</span>
         </a>
       </div>
       <div class="separator"></div>
@@ -187,6 +187,9 @@ export default Vue.extend({
   },
   computed: {
     level() {
+      if (!this.userInfo.level_info) {
+        return null
+      }
       const baseLevel = `lv${this.userInfo.level_info.current_level}`
       if (this.userInfo.is_senior_member) {
         return {
@@ -202,7 +205,7 @@ export default Vue.extend({
       if (!this.userInfo.isLogin) {
         return '未登录'
       }
-      if (this.userInfo.level_info.current_level === 0) {
+      if (this.userInfo.level_info?.current_level === 0) {
         return '注册会员'
       }
       if (this.userInfo.vipStatus === 1) {
@@ -213,14 +216,17 @@ export default Vue.extend({
           return this.userInfo.vip_theme_type ? '年度小会员' : '年度大会员'
         }
       }
-      return '正式会员'
+      return this.userInfo.level_info ? '正式会员' : '已登录'
     },
     levelProgressStyle() {
-      if (!this.userInfo.isLogin) {
+      if (!this.userInfo.isLogin || !this.userInfo.level_info) {
         return {}
       }
       const { current_exp, current_min, next_exp } = this.userInfo.level_info
       const progress = (current_exp - current_min) / (next_exp - current_min)
+      if (!Number.isFinite(progress)) {
+        return {}
+      }
       return {
         transform: `scaleX(${progress})`,
       }
@@ -228,7 +234,7 @@ export default Vue.extend({
   },
   async created() {
     const userInfo = await getUserInfo()
-    this.userInfo = userInfo
+    this.userInfo = userInfo || {}
     const json = await getJsonWithCredentials('https://api.bilibili.com/x/web-interface/nav/stat')
     this.stat = json.data || {}
     if (this.isLogin && this.userInfo.vipType === 2) {
@@ -267,7 +273,9 @@ export default Vue.extend({
       console.log(result)
       if (result.code === 0) {
         if (typeMapping[type] === 'bCoin') {
-          this.userInfo.wallet.bcoin_balance += 5
+          if (typeof this.userInfo.wallet?.bcoin_balance === 'number') {
+            this.userInfo.wallet.bcoin_balance += 5
+          }
         }
       } else if (result.code === 69801) {
         // 已领过

@@ -179,7 +179,6 @@ const enable = () => {
     if (controller.signal.aborted || current !== generation) {
       return
     }
-    getProgressStore().startTracking()
     markClearPageTitle(controller.signal)
     startNativeLotteryBridge(controller.signal)
     urlChange(
@@ -189,6 +188,11 @@ const enable = () => {
         }
         if (!isHome()) {
           removeView()
+          if (/^\/video\//.test(location.pathname)) {
+            getProgressStore().startTracking()
+          } else {
+            releaseProgressStore()
+          }
           recordHomeStartup('已离开首页')
           finishClearHomeBootstrap('离开首页')
           finishHomeStartupDiagnostics()

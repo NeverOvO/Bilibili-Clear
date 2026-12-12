@@ -1,4 +1,5 @@
 import { homeViewMode, startHomeSnapshotDiagnostics } from './home-snapshot-diagnostics'
+import manifest from '../distribution-manifest.json'
 
 type DiagnosticDetail = Record<string, string | number | boolean>
 interface DiagnosticRecord {
@@ -44,6 +45,22 @@ let stopHomeDiagnostics: (() => void) | undefined
 let lastHover = -Infinity
 let eventWindow = 0
 let eventCount = 0
+type WorkPhase =
+  | 'feed-merge'
+  | 'post-merge'
+  | 'post-layout'
+  | 'feed-observers'
+  | 'progress-read'
+  | 'component-entry'
+const phaseReports = new Map<string, number>()
+let slowestWork:
+  | {
+      phase: WorkPhase
+      feature?: string
+      startMs: number
+      durationMs: number
+    }
+  | undefined
 
 const pageType = () => {
   if (location.hostname === 'www.bilibili.com') {
@@ -169,7 +186,43 @@ export const recordRuntimeDiagnostic = (
   }
 }
 
+const ignoreWork = () => undefined
+
+/** Measure one synchronous operation. Network and Vue flush waits are recorded separately. */
+export const startRuntimeWork = (
+  phase: WorkPhase,
+  feature?: string,
+): ((items?: number) => void) => {
+  if (!defaultEnabled || !started || !enabled || !current || suspended || document.hidden) {
+    return ignoreWork
+  }
+  const session = current
+  const start = performance.now()
+  return (items = 0) => {
+    const end = performance.now()
+    if (end - start < 50 || session !== current || !enabled || suspended) {
+      return
+    }
+    const work = {
+      phase,
+      startMs: Math.round(start),
+      durationMs: Math.round(end - start),
+      ...(feature && manifest.components.some(item => item.name === feature) ? { feature } : {}),
+    }
+    if (!slowestWork || work.durationMs > slowestWork.durationMs) {
+      slowestWork = work
+    }
+    const key = work.feature ?? phase
+    if (end - (phaseReports.get(key) ?? -Infinity) >= 5000) {
+      phaseReports.set(key, end)
+      const event = phase === 'component-entry' ? 'slow-component-entry' : 'home-slow-work'
+      recordRuntimeDiagnostic(event, { ...work, items }, work.durationMs >= 250)
+    }
+  }
+}
+
 const stopTimer = () => {
+  slowestWork = undefined
   window.clearTimeout(timer)
   timer = undefined
   if (hoverFrame !== undefined) {
@@ -186,14 +239,11 @@ const syncHomeDiagnostics = (includeStartupResources = false) => {
     current &&
     pageType() === 'home'
   ) {
-    stopHomeDiagnostics ??= startHomeSnapshotDiagnostics(
-      (event, detail, urgent) => {
-        if (pageType() === 'home') {
-          recordRuntimeDiagnostic(event, detail, urgent)
-        }
-      },
-      includeStartupResources,
-    )
+    stopHomeDiagnostics ??= startHomeSnapshotDiagnostics((event, detail, urgent) => {
+      if (pageType() === 'home') {
+        recordRuntimeDiagnostic(event, detail, urgent)
+      }
+    }, includeStartupResources)
   } else {
     stopHomeDiagnostics?.()
     stopHomeDiagnostics = undefined
@@ -218,9 +268,18 @@ const tick = () => {
     const detail: DiagnosticDetail = { delayMs, previousTickMs: Math.round(lastTick) }
     if (page === 'home') {
       detail.mode = homeViewMode()
+      if (slowestWork) {
+        detail.slowestPhase = slowestWork.phase
+        detail.phaseStartMs = slowestWork.startMs
+        detail.phaseDurationMs = slowestWork.durationMs
+        if (slowestWork.feature) {
+          detail.feature = slowestWork.feature
+        }
+      }
     }
     recordRuntimeDiagnostic('foreground-heartbeat-delay', detail, true)
   }
+  slowestWork = undefined
   lastTick = now
   persist()
   timer = window.setTimeout(tick, heartbeatMs)
@@ -235,6 +294,7 @@ const startTimer = () => {
 }
 
 const beginSession = (resumed = false) => {
+  phaseReports.clear()
   let version = 'unknown'
   let manager = 'unknown'
   try {

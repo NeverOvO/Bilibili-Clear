@@ -1,3 +1,4 @@
+import * as feedCache from '../registry/lib/components/style/clear-home/feed-cache'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -19,7 +20,12 @@ const load = (file: string, globals = {}) => {
   vm.runInNewContext(outputText, {
     module,
     exports: module.exports,
-    require: () => ({}),
+    require: (name: string) =>
+      name === './feed-cache'
+        ? feedCache
+        : name === '@/core/performance/runtime-diagnostics'
+          ? { startRuntimeWork: () => () => undefined }
+          : {},
     URL,
     HTMLElement: class HTMLElement {},
     Set,
@@ -95,6 +101,18 @@ test('shared covers consume one preview slot and release slots to subsequent ima
   assert.ok(state.requestedImages['https://i0.hdslb.com/e.jpg'])
   assert.equal(timers.size, 4)
   assert.equal(state.postRuntime.pending.size, 4)
+})
+
+test('hidden posts free preview timeouts and allow suspended images to be requested again', () => {
+  const { makeState, timers } = previewHarness()
+  const state = makeState(['a', 'b', 'c', 'd', 'e'])
+  state.queueVisibleImages()
+  state.active = false
+  state.pauseObservers()
+  assert.equal(timers.size, 0)
+  assert.equal(state.postRuntime.pending.size, 0)
+  assert.equal(state.postRuntime.queued.size, 0)
+  assert.equal(Object.keys(state.requestedImages).length, 0)
 })
 
 test('all day groups share the concurrency limit and destroying one releases its resources', () => {

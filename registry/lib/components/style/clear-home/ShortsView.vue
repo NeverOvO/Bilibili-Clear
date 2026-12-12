@@ -186,8 +186,9 @@
 
     <div class="clear-shorts-notices" aria-live="polite">
       <div v-if="error" class="clear-shorts-notice" role="alert">
-        <span>{{ error }}</span
-        ><button type="button" :disabled="loading" @click="loadMore">重试</button>
+        <span>{{ error }}</span><button type="button" :disabled="loading" @click="loadMore">
+          重试
+        </button>
       </div>
       <div v-else-if="navigating && loading" class="clear-shorts-notice" role="status">
         正在接续下一条…
@@ -242,9 +243,9 @@ const coverWaitLimit = 3000
 
 export default defineComponent({
   compatConfig: { MODE: 3 },
-  emits: ['close'],
   name: 'ClearShortsView',
   props: { accountId: { type: String, default: getRecommendationAccount } },
+  emits: ['close'],
   data() {
     return {
       videos: [] as RecommendedVideo[],
@@ -316,6 +317,8 @@ export default defineComponent({
     this.focusFirst()
     document.addEventListener('focusin', this.containFocus)
     document.addEventListener('visibilitychange', this.onVisibility)
+    window.addEventListener('pagehide', this.onVisibility)
+    window.addEventListener('pageshow', this.onVisibility)
     window.addEventListener('focus', this.checkAccount)
     this.loadMore()
   },
@@ -325,6 +328,8 @@ export default defineComponent({
     this.disposePlayers()
     document.removeEventListener('focusin', this.containFocus)
     document.removeEventListener('visibilitychange', this.onVisibility)
+    window.removeEventListener('pagehide', this.onVisibility)
+    window.removeEventListener('pageshow', this.onVisibility)
     window.removeEventListener('focus', this.checkAccount)
   },
   methods: {
@@ -759,8 +764,8 @@ export default defineComponent({
       )
       elements?.[elements.length - 1]?.focus()
     },
-    onVisibility() {
-      if (document.hidden) {
+    onVisibility(event?: Event) {
+      if (document.hidden || event?.type === 'pagehide') {
         this.cancelLoading()
         this.stopCoverWait()
         this.player?.pause()

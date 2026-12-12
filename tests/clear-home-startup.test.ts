@@ -431,10 +431,11 @@ test('early and normal homepage entries share one view and remove it on route de
   assert.equal(h.readiness.length, 1)
   h.readiness[0]()
   await tick()
-  assert.equal(h.counts().tracking, 1)
+  assert.equal(h.counts().tracking, 0)
   assert.equal(h.counts().created, 1)
   h.location.pathname = '/video/BV123'
   h.route()
+  assert.equal(h.counts().tracking, 1)
   assert.equal(h.counts().destroyed, 1)
   assert.equal(h.root.classList.contains('clear-following-active'), false)
   h.api.component.unload()

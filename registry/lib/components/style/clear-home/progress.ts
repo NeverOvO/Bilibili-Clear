@@ -1,4 +1,4 @@
-import { childListSubtree, urlChange, videoChange } from '@/core/observer'
+import { observeMediaTree, urlChange, videoChange } from '@/core/observer'
 import { dq, getUID } from '@/core/utils'
 
 export interface WatchProgress {
@@ -120,7 +120,7 @@ const requestData = async <T>(url: string, signal: AbortSignal): Promise<T> => {
     return json.data as T
   } catch (error) {
     if (controller.signal.aborted && !signal.aborted) {
-      throw new Error('读取观看记录超时，请稍后重试。')
+      throw new Error('读取观看记录超时，请稍后重试。', { cause: error })
     }
     throw error
   } finally {
@@ -166,8 +166,8 @@ const sanitize = (value: any): SavedProgress | undefined => {
   }
   const completed = Boolean(
     pages &&
-      pages <= 1000 &&
-      Array.from({ length: pages }, (_, index) => completedParts[String(index + 1)]).every(Boolean),
+    pages <= 1000 &&
+    Array.from({ length: pages }, (_, index) => completedParts[String(index + 1)]).every(Boolean),
   )
   return {
     bvid: value.bvid,
@@ -243,12 +243,19 @@ export const createProgressStore = () => {
     }
     return uid
   }
+  const recentRecords = (values: Iterable<SavedProgress>) =>
+    Array.from(values)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, maximumRecords)
   const refreshStored = () => {
     if (disposed || !ensureAccount()) {
       return
     }
     for (const record of readStored(uid).values()) {
       records.set(record.bvid, mergeRecord(records.get(record.bvid), record))
+    }
+    if (records.size > maximumRecords) {
+      records = new Map(recentRecords(records.values()).map(record => [record.bvid, record]))
     }
     notify()
   }
@@ -260,9 +267,7 @@ export const createProgressStore = () => {
     for (const record of records.values()) {
       latest.set(record.bvid, mergeRecord(latest.get(record.bvid), record))
     }
-    const bounded = [...latest.values()]
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, maximumRecords)
+    const bounded = recentRecords(latest.values())
     records = new Map(bounded.map(record => [record.bvid, record]))
     GM_setValue(storagePrefix + uid, { version: 1, records: bounded } as SavedState)
     notify()
@@ -715,7 +720,7 @@ export const createProgressStore = () => {
       // active so SPA navigation can attach the observer when a real target appears.
       if (getVideoRoute()) {
         if (!observer) {
-          ;[observer] = childListSubtree(document.body, scheduleBinding)
+          observer = observeMediaTree(document, scheduleBinding)
         }
       } else {
         observer?.disconnect()
@@ -747,16 +752,33 @@ export const createProgressStore = () => {
     return trackingCleanup
   }
 
+  const readProgress = (bvid: string): WatchProgress | undefined => {
+    const item = records.get(bvid)
+    if (!item) {
+      return undefined
+    }
+    const progress = { ...item }
+    delete progress.completedParts
+    return progress
+  }
+
   return {
-    get(bvid: string): WatchProgress | undefined {
+    get(bvid: string) {
       ensureAccount()
-      const item = records.get(bvid)
-      if (!item) {
-        return undefined
+      return readProgress(bvid)
+    },
+    getMany(bvids: string[], expectedUID: string) {
+      const snapshot = new Map<string, WatchProgress>()
+      // Account cookies are synchronous. Read once per revision instead of once per tile.
+      if (!disposed && expectedUID && ensureAccount() === expectedUID) {
+        for (const bvid of bvids) {
+          const progress = readProgress(bvid)
+          if (progress) {
+            snapshot.set(bvid, progress)
+          }
+        }
       }
-      const progress = { ...item }
-      delete progress.completedParts
-      return progress
+      return snapshot
     },
     subscribe(callback: () => void) {
       subscribers.add(callback)

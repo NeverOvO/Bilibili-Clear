@@ -13,7 +13,10 @@ export interface WatchlaterBatchResult {
   cancelled: boolean
 }
 class WatchlaterError extends Error {
-  constructor(message: string, public stopBatch = false) {
+  constructor(
+    message: string,
+    public stopBatch = false,
+  ) {
     super(message)
   }
 }

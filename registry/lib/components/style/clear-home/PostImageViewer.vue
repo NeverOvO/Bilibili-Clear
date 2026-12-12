@@ -102,13 +102,13 @@ type BackgroundState = { element: HTMLElement; inert: string | null; ariaHidden:
 
 export default {
   compatConfig: { MODE: 3 },
-  emits: ['close'],
   props: {
     images: { type: Array as PropType<string[]>, required: true },
     initialIndex: { type: Number, default: 0 },
     author: { type: String, default: '' },
     opener: { type: HTMLElement as PropType<HTMLElement>, default: null },
   },
+  emits: ['close'],
   data() {
     return {
       index: this.initialIndex,

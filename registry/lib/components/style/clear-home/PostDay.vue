@@ -4,203 +4,231 @@
       <time :datetime="group.key">{{ group.label }}</time>
     </h3>
     <div class="clear-post-masonry" :style="{ '--clear-post-columns': columnCount }">
-      <div v-for="(column, columnIndex) in columns" :key="columnIndex" class="clear-post-column">
-        <article
-          v-for="item in column"
-          :key="item.id"
-          class="clear-post"
-          :class="{ 'has-lottery': item.lottery, 'is-article': item.article }"
-          :data-post-id="item.id"
+      <div
+        v-for="(column, columnIndex) in columnBlocks"
+        :key="columnIndex"
+        class="clear-post-column"
+      >
+        <FeedBlock
+          v-for="block in column"
+          :key="block[0].id"
+          :items="block"
+          class="clear-post-block"
+          :active="active"
+          :pinned="Boolean(viewer)"
+          @change="onBlockChange"
         >
-          <div class="clear-post-author">
-            <a :href="authorUrl(item)" target="_blank" rel="noopener noreferrer"
-              ><img
-                v-if="item.author.face"
-                :src="avatarPreview(item.author.face)"
-                alt=""
-                loading="lazy"
-                referrerpolicy="no-referrer"
-              /><span>{{ item.author.name }}</span></a
-            >
-            <time :datetime="iso(item.timestamp)">{{ clock(item.timestamp) }}</time>
-          </div>
-          <div v-if="item.accessBadge || item.lottery" class="clear-post-badges">
-            <span v-if="item.accessBadge" class="clear-post-access-badge"
-              ><svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M6 8V6a4 4 0 0 1 8 0v2M4 8h12v9H4zM10 11v3" /></svg
-              >{{ item.accessBadge }}</span
-            >
-            <button
-              v-if="item.lottery"
-              type="button"
-              class="clear-post-lottery"
-              aria-haspopup="dialog"
-              title="打开 B 站抽奖详情"
-              @click="$emit('open-lottery', item)"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3Zm0 0h4a3 3 0 1 0-3-3Z"
-                /></svg
-              >参与抽奖
-            </button>
-          </div>
-          <p v-if="foldedMeta[item.id]" class="clear-post-fold-label">{{ foldedMeta[item.id] }}</p>
-          <a
-            v-if="item.article"
-            class="clear-article-preview"
-            :href="item.url"
-            target="_blank"
-            rel="noopener noreferrer"
+          <article
+            v-for="item in block"
+            :key="item.id"
+            v-track-card="active"
+            class="clear-post"
+            :class="{
+              'has-lottery': item.lottery,
+              'is-article': item.article,
+              'is-expanded': expanded[item.id],
+            }"
+            :data-post-id="item.id"
           >
-            <h4>{{ item.article.title || item.title || '阅读文章' }}</h4>
-            <div
-              class="clear-article-cover clear-post-image-slot"
-              :class="{ 'is-loaded': loadedImages[item.article.cover] }"
-              :data-image-url="item.article.cover || null"
-            >
-              <img
-                v-if="item.article.cover && requestedImages[item.article.cover]"
-                :src="requestedImages[item.article.cover]"
-                :alt="item.article.title || '文章封面'"
-                decoding="async"
-                referrerpolicy="no-referrer"
-                @load="onImageLoaded(item.article.cover, $event)"
-                @error="onImageFailed(item.article.cover)"
-              />
-              <svg
-                v-if="!item.article.cover || failedImages[item.article.cover]"
-                class="clear-article-placeholder"
-                viewBox="0 0 48 48"
-                aria-hidden="true"
+            <div class="clear-post-author">
+              <a :href="authorUrl(item)" target="_blank" rel="noopener noreferrer"
+                ><img
+                  v-if="item.author.face"
+                  :src="avatarPreview(item.author.face)"
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                /><span>{{ item.author.name }}</span></a
               >
-                <path d="M13 5h15l9 9v29H13zM28 5v10h9M19 23h12M19 30h12M19 37h7" />
-              </svg>
-              <span class="clear-article-badge">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h5" />
-                </svg>
-                文章
-              </span>
+              <time :datetime="iso(item.timestamp)">{{ clock(item.timestamp) }}</time>
             </div>
-          </a>
-          <div
-            v-else
-            class="clear-post-body"
-            :class="{ 'is-clipped': clippedBodies[item.id] }"
-            :data-body-id="item.id"
-          >
-            <div class="clear-post-body-inner">
-              <h4 v-if="item.title">{{ item.title }}</h4>
-              <p v-if="item.text" class="clear-post-text">{{ item.text }}</p>
-              <div
-                v-else-if="detailStates[item.id] === 'loading'"
-                class="clear-post-body-placeholder"
-                aria-label="正在读取正文"
+            <div v-if="item.accessBadge || item.lottery" class="clear-post-badges">
+              <span v-if="item.accessBadge" class="clear-post-access-badge"
+                ><svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M6 8V6a4 4 0 0 1 8 0v2M4 8h12v9H4zM10 11v3" /></svg
+                >{{ item.accessBadge }}</span
               >
-                <span /><span />
-              </div>
-              <p
-                v-else-if="detailStates[item.id] === 'queued'"
-                class="clear-post-detail-state"
-                role="status"
+              <button
+                v-if="item.lottery"
+                type="button"
+                class="clear-post-lottery"
+                aria-haspopup="dialog"
+                title="打开 B 站抽奖详情"
+                @click="$emit('open-lottery', item)"
               >
-                正文等待加载…
-              </p>
-              <p
-                v-else-if="detailStates[item.id] === 'failed'"
-                class="clear-post-detail-state"
-                role="status"
-              >
-                正文加载失败，可点击下方按钮重试。
-              </p>
-              <p
-                v-else-if="detailStates[item.id] === 'unavailable'"
-                class="clear-post-detail-state"
-                role="status"
-              >
-                正文暂时无法读取，可打开原帖查看。
-              </p>
-              <div v-if="item.images.length" class="clear-post-images">
-                <div
-                  v-for="(row, rowIndex) in imageRows(item)"
-                  :key="rowIndex"
-                  class="clear-post-image-row"
-                >
-                  <button
-                    v-for="entry in row"
-                    :key="entry.url"
-                    type="button"
-                    class="clear-post-image-slot"
-                    :class="{
-                      'is-loaded': loadedImages[entry.url],
-                      'has-error': failedImages[entry.url],
-                    }"
-                    :data-image-url="entry.url"
-                    :style="{
-                      aspectRatio: imageRatio(item, entry.url),
-                      flexGrow: imageAspect(item, entry.url),
-                    }"
-                    :aria-label="`${item.author.name}的帖子图片 ${entry.index + 1}，放大查看`"
-                    aria-haspopup="dialog"
-                    @click.stop="openImage(item, entry.index, $event)"
-                  >
-                    <img
-                      v-if="requestedImages[entry.url]"
-                      :src="requestedImages[entry.url]"
-                      :alt="`${item.author.name}的帖子图片 ${entry.index + 1}`"
-                      :width="imageSize(item, entry.url).width"
-                      :height="imageSize(item, entry.url).height"
-                      decoding="async"
-                      referrerpolicy="no-referrer"
-                      @load="onImageLoaded(entry.url, $event)"
-                      @error="onImageFailed(entry.url)"
-                    />
-                    <span v-if="failedImages[entry.url]" class="clear-post-image-error"
-                      >图片暂未加载，点击重试</span
-                    >
-                  </button>
-                </div>
-              </div>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3Zm0 0h4a3 3 0 1 0-3-3Z"
+                  /></svg
+                >参与抽奖
+              </button>
             </div>
-          </div>
-          <div class="clear-post-footer">
+            <p v-if="foldedMeta[item.id]" class="clear-post-fold-label">
+              {{ foldedMeta[item.id] }}
+            </p>
             <a
-              v-if="!item.article && clippedBodies[item.id]"
-              class="clear-post-truncated"
+              v-if="item.article"
+              class="clear-article-preview"
               :href="item.url"
               target="_blank"
               rel="noopener noreferrer"
-              >… 内容较长，查看完整内容</a
             >
-            <span
-              v-if="!item.article && detailStates[item.id] === 'loading'"
-              class="clear-post-detail-state"
-              role="status"
-              >正在读取正文…</span
+              <h4>{{ item.article.title || item.title || '阅读文章' }}</h4>
+              <div
+                class="clear-article-cover clear-post-image-slot"
+                :class="{ 'is-loaded': loadedImages[item.article.cover] }"
+                :data-image-url="item.article.cover || null"
+              >
+                <img
+                  v-if="item.article.cover && requestedImages[item.article.cover]"
+                  :src="requestedImages[item.article.cover]"
+                  :alt="item.article.title || '文章封面'"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                  @load="onImageLoaded(item.article.cover, $event)"
+                  @error="onImageFailed(item.article.cover)"
+                />
+                <svg
+                  v-if="!item.article.cover || failedImages[item.article.cover]"
+                  class="clear-article-placeholder"
+                  viewBox="0 0 48 48"
+                  aria-hidden="true"
+                >
+                  <path d="M13 5h15l9 9v29H13zM28 5v10h9M19 23h12M19 30h12M19 37h7" />
+                </svg>
+                <span class="clear-article-badge">
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h5" />
+                  </svg>
+                  文章
+                </span>
+              </div>
+            </a>
+            <div
+              v-else
+              class="clear-post-body"
+              :class="{ 'is-clipped': clippedBodies[item.id] }"
+              :data-body-id="item.id"
             >
-            <button
-              v-else-if="!item.article && detailStates[item.id] !== 'loaded'"
-              type="button"
-              class="clear-post-detail-button"
-              :disabled="detailsBusy"
-              @click="$emit('load-detail', item)"
-            >
-              {{
-                detailStates[item.id] === 'failed' || detailStates[item.id] === 'unavailable'
-                  ? '重试读取正文'
-                  : '加载更多正文'
-              }}
-            </button>
-            <a class="clear-post-link" :href="item.url" target="_blank" rel="noopener noreferrer">{{
-              item.article
-                ? '阅读全文与评论'
-                : clippedBodies[item.id]
-                ? '查看完整帖子与评论'
-                : '查看原帖与评论'
-            }}</a>
-          </div>
-        </article>
+              <div class="clear-post-body-inner">
+                <h4 v-if="item.title">{{ item.title }}</h4>
+                <p v-if="item.text" class="clear-post-text">{{ item.text }}</p>
+                <div
+                  v-else-if="detailStates[item.id] === 'loading'"
+                  class="clear-post-body-placeholder"
+                  aria-label="正在读取正文"
+                >
+                  <span /><span />
+                </div>
+                <p
+                  v-else-if="detailStates[item.id] === 'queued'"
+                  class="clear-post-detail-state"
+                  role="status"
+                >
+                  正文等待加载…
+                </p>
+                <p
+                  v-else-if="detailStates[item.id] === 'failed'"
+                  class="clear-post-detail-state"
+                  role="status"
+                >
+                  正文加载失败，可点击下方按钮重试。
+                </p>
+                <p
+                  v-else-if="detailStates[item.id] === 'unavailable'"
+                  class="clear-post-detail-state"
+                  role="status"
+                >
+                  正文暂时无法读取，可打开原帖查看。
+                </p>
+                <div v-if="item.images.length" class="clear-post-images">
+                  <div
+                    v-for="(row, rowIndex) in imageRows(item)"
+                    :key="rowIndex"
+                    class="clear-post-image-row"
+                  >
+                    <button
+                      v-for="entry in row"
+                      :key="entry.url"
+                      type="button"
+                      class="clear-post-image-slot"
+                      :class="{
+                        'is-loaded': loadedImages[entry.url],
+                        'has-error': failedImages[entry.url],
+                      }"
+                      :data-image-url="entry.url"
+                      :style="{
+                        aspectRatio: imageRatio(item, entry.url),
+                        flexGrow: imageAspect(item, entry.url),
+                      }"
+                      :aria-label="`${item.author.name}的帖子图片 ${entry.index + 1}，放大查看`"
+                      aria-haspopup="dialog"
+                      @click.stop="openImage(item, entry.index, $event)"
+                    >
+                      <img
+                        v-if="requestedImages[entry.url]"
+                        :src="requestedImages[entry.url]"
+                        :alt="`${item.author.name}的帖子图片 ${entry.index + 1}`"
+                        :width="imageSize(item, entry.url).width"
+                        :height="imageSize(item, entry.url).height"
+                        decoding="async"
+                        referrerpolicy="no-referrer"
+                        @load="onImageLoaded(entry.url, $event)"
+                        @error="onImageFailed(entry.url)"
+                      />
+                      <span v-if="failedImages[entry.url]" class="clear-post-image-error"
+                        >图片暂未加载，点击重试</span
+                      >
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="clear-post-footer">
+              <button
+                v-if="!item.article && (clippedBodies[item.id] || expanded[item.id])"
+                type="button"
+                class="clear-post-truncated"
+                :aria-expanded="Boolean(expanded[item.id])"
+                @click="toggleBody(item.id, $event)"
+              >
+                {{ expanded[item.id] ? '收起正文' : '展开完整正文' }}
+              </button>
+              <span
+                v-if="!item.article && detailStates[item.id] === 'loading'"
+                class="clear-post-detail-state"
+                role="status"
+                >正在读取正文…</span
+              >
+              <button
+                v-else-if="!item.article && detailStates[item.id] !== 'loaded'"
+                type="button"
+                class="clear-post-detail-button"
+                :disabled="detailsBusy"
+                @click="$emit('load-detail', item)"
+              >
+                {{
+                  detailStates[item.id] === 'failed' || detailStates[item.id] === 'unavailable'
+                    ? '重试读取正文'
+                    : '加载更多正文'
+                }}
+              </button>
+              <a
+                class="clear-post-link"
+                :href="item.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{
+                  item.article
+                    ? '阅读全文与评论'
+                    : clippedBodies[item.id]
+                      ? '查看完整帖子与评论'
+                      : '查看原帖与评论'
+                }}</a
+              >
+            </div>
+          </article>
+        </FeedBlock>
       </div>
     </div>
     <PostImageViewer
@@ -215,9 +243,12 @@
 </template>
 
 <script lang="ts">
+import { naturalSizes } from './feed-cache'
 import type { PropType } from 'vue'
 import { sizeChange, visibleInside } from '@/core/observer'
+import { startRuntimeWork } from '@/core/performance/runtime-diagnostics'
 import type { FollowingItem } from './following'
+import FeedBlock from './FeedBlock.vue'
 import PostImageViewer from './PostImageViewer.vue'
 
 type ImageSize = { width: number; height: number }
@@ -246,7 +277,6 @@ type PostRuntime = {
   queued: Set<string>
   pending: Map<string, () => void>
 }
-const naturalSizes = new Map<string, ImageSize>()
 const fallbackSize: ImageSize = { width: 4, height: 3 }
 // Shared by all day groups: scrolling across several days cannot start a full-size image burst.
 const previewQueue: PreviewJob[] = []
@@ -299,8 +329,24 @@ const thumbnailUrl = (url: string, width: number, ratio: number) => {
 
 export default {
   compatConfig: { MODE: 3 },
-  emits: ['open-lottery', 'load-detail', 'layout-ready', 'before-layout'],
-  components: { PostImageViewer },
+  components: { FeedBlock, PostImageViewer },
+  directives: {
+    trackCard: {
+      mounted(element, { instance, value }) {
+        if (value) {
+          instance.$emit('card-change', element, true)
+        }
+      },
+      updated(element, { instance, value, oldValue }) {
+        if (value !== oldValue) {
+          instance.$emit('card-change', element, value)
+        }
+      },
+      beforeUnmount(element, { instance }) {
+        instance.$emit('card-change', element, false)
+      },
+    },
+  },
   props: {
     group: { type: Object as PropType<PostGroup>, required: true },
     layoutKey: { type: String, default: 'posts' },
@@ -309,6 +355,7 @@ export default {
     active: { type: Boolean, default: true },
     foldedMeta: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
   },
+  emits: ['card-change', 'open-lottery', 'load-detail', 'layout-ready', 'before-layout'],
   data() {
     return {
       columnCount: 1,
@@ -318,6 +365,7 @@ export default {
       loadedImages: {} as Record<string, boolean>,
       failedImages: {} as Record<string, boolean>,
       imageSizes: {} as Record<string, ImageSize>,
+      expanded: {} as Record<string, boolean>,
       clippedBodies: {} as Record<string, boolean>,
       viewer: null as {
         images: string[]
@@ -345,6 +393,9 @@ export default {
       return this.group.items
         .map((item: FollowingItem) => `${item.id}:${this.previewReady(item)}`)
         .join('|')
+    },
+    columnBlocks(): FollowingItem[][][] {
+      return this.columns.map((column: FollowingItem[]) => lodash.chunk(column, 6))
     },
     columns(): FollowingItem[][] {
       const items = new Map<string, FollowingItem>(
@@ -443,10 +494,6 @@ export default {
     const runtime = this.postRuntime as PostRuntime
     runtime.disposed = true
     this.pauseObservers()
-    for (const finish of runtime.pending.values()) {
-      finish()
-    }
-    runtime.pending.clear()
   },
   methods: {
     openImage(item: FollowingItem, index: number, event: MouseEvent) {
@@ -488,6 +535,28 @@ export default {
       const size = this.imageSize(item, url)
       return `${size.width} / ${size.height}`
     },
+    toggleBody(id: string, event: MouseEvent) {
+      const button = event.currentTarget as HTMLButtonElement
+      const card = button.closest('.clear-post')
+      const { root } = this.postRuntime
+      const collapse = this.expanded[id]
+      const scrollTop = root?.scrollTop
+      this.$emit('before-layout')
+      this.expanded[id] = !collapse
+      this.$nextTick(() => {
+        if (collapse && card?.isConnected && root && Math.abs(root.scrollTop - scrollTop) <= 1) {
+          const delta = card.getBoundingClientRect().top - root.getBoundingClientRect().top - 80
+          if (delta < 0) {
+            root.scrollTop += delta
+          }
+        }
+        this.scheduleLayout(true)
+      })
+    },
+    onBlockChange() {
+      this.postRuntime.notifyLayout = true
+      this.scheduleLayout(true)
+    },
     scheduleLayout(syncTargets = false) {
       const runtime = this.postRuntime as PostRuntime
       runtime.syncTargets = runtime.syncTargets || syncTargets
@@ -511,13 +580,16 @@ export default {
           if (!this.active || runtime.disposed) {
             return
           }
+          const finish = startRuntimeWork('post-layout')
           const width = (this.$el as HTMLElement).clientWidth
           if (width && width !== this.contentWidth) {
             this.contentWidth = width
             const count = Math.min(4, Math.max(1, Math.floor((width + 20) / 340)))
             if (count !== this.columnCount) {
+              this.$emit('before-layout')
               this.columnCount = count
               this.assignColumns(true)
+              finish(this.group.items.length)
               return
             }
           }
@@ -527,6 +599,7 @@ export default {
           }
           this.updateClippedBodies()
           this.queueVisibleImages()
+          finish(this.group.items.length)
           if (runtime.notifyLayout) {
             runtime.notifyLayout = false
             this.$emit('layout-ready')
@@ -554,6 +627,10 @@ export default {
       runtime.hiddenImages.clear()
       runtime.dirtyBodies.clear()
       cancelQueuedPreviews(runtime)
+      for (const [url, finish] of runtime.pending) {
+        finish()
+        delete this.requestedImages[url]
+      }
       runtime.syncTargets = true
     },
     syncObservedTargets() {
@@ -581,8 +658,16 @@ export default {
       const imageTargets = new Set([
         ...element.querySelectorAll<HTMLElement>('.clear-post-image-slot[data-image-url]'),
       ])
+      const mountedUrls = new Set([...imageTargets].map(target => target.dataset.imageUrl))
       for (const target of runtime.imageTargets) {
         if (!imageTargets.has(target)) {
+          const url = target.dataset.imageUrl
+          if (url && !mountedUrls.has(url)) {
+            // Removed images will never fire load/error. Release the preview slot immediately.
+            runtime.pending.get(url)?.()
+            delete this.requestedImages[url]
+            delete this.loadedImages[url]
+          }
           runtime.imageObserver?.unobserve(target)
           runtime.visibleImages.delete(target)
           runtime.hiddenImages.delete(target)
@@ -772,9 +857,6 @@ export default {
         this.$emit('before-layout')
         this.imageSizes[url] = size
         naturalSizes.set(url, size)
-        if (naturalSizes.size > 800) {
-          naturalSizes.delete(naturalSizes.keys().next().value)
-        }
       }
       this.loadedImages[url] = true
       delete this.failedImages[url]

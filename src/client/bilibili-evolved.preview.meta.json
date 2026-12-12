@@ -3,6 +3,6 @@
   "description": "极简B站 · 按天浏览关注更新，追踪观看进度，批量管理稍后再看，精简视频和直播页面",
   "homepageURL": "https://github.com/NeverOvO/Bilibili-Clear",
   "supportURL": "https://github.com/NeverOvO/Bilibili-Clear/issues",
-  "updateURL": "https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js",
-  "downloadURL": "https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js"
+  "updateURL": "https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js",
+  "downloadURL": "https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js"
 }

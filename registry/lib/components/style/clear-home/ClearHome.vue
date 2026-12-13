@@ -25,8 +25,8 @@
           :value="mode"
           @change="changeMode"
         >
-          <option>关注极简</option>
-          <option>原版精简</option>
+          <option value="关注极简">模式切换-关注极简</option>
+          <option value="原版精简">模式切换-原版精简</option>
         </select>
       </header>
       <FollowingFeed v-if="followingMounted" v-show="following" :active="following" />
@@ -43,7 +43,7 @@
       title="切换到关注极简首页"
       @click="setMode(true)"
     >
-      <ClearBrandIcon />关注极简
+      <ClearBrandIcon />模式切换-关注极简
     </button>
     <button
       v-show="following && showBackToTop"

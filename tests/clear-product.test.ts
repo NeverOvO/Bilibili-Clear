@@ -17,13 +17,14 @@ const protectedDefaults = [
   'subscribeTimeShow',
   'ipShow',
   'commentAuthorInfo',
+  'commentActivity',
 ]
 
 test('every bundled feature has one primary settings category, plus optional shortcuts', () => {
   const names = manifest.components.map(item => item.name)
   const pages = categories.filter(category => category.name !== 'frequent')
   const entries = pages.flatMap(category => category.groups.flatMap(group => group.ids))
-  assert.equal(names.length, 33)
+  assert.equal(names.length, 34)
   assert.equal(new Set(entries).size, entries.length)
   for (const name of [...names, ...protectedDefaults]) {
     assert.ok(names.includes(name) && entries.includes(name), name)

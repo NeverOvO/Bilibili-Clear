@@ -11,6 +11,11 @@
       "displayName": "评论认证与 UID"
     },
     {
+      "name": "commentActivity",
+      "id": "utils/comments/activity",
+      "displayName": "同一用户发言"
+    },
+    {
       "name": "ipShow",
       "id": "utils/ip-show",
       "displayName": "评论区IP属地显示"

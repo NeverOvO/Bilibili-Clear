@@ -48,7 +48,7 @@ export const categories = [
       },
       {
         title: '评论区',
-        ids: ['commentAuthorInfo', 'ipShow', 'simplifyComments', 'foldComments'],
+        ids: ['commentAuthorInfo', 'commentActivity', 'ipShow', 'simplifyComments', 'foldComments'],
       },
       { title: '专栏', ids: ['columnUnlock'] },
     ],
@@ -111,6 +111,7 @@ export const featureHints: Record<string, string> = {
   unfoldFeeds: '展开被合并或折叠的多条动态',
   disableFeedsDetails: '选取文字时不跳转，点击时间仍可打开原帖',
   commentAuthorInfo: '在普通评论中显示认证类型和说明，点击 UID 复制号码',
+  commentActivity: '统计当前评论区已加载的发言，点击次数查看此人的评论和回复',
   ipShow: '在评论和回复时间旁显示 B 站提供的 IP 属地，切换后刷新页面生效',
   simplifyComments: '显示粉丝勋章，调整账号等级、装扮和回复布局',
   liveGiftBox: '在直播全屏控制栏里访问包裹',

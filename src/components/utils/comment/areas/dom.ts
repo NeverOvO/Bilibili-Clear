@@ -59,8 +59,8 @@ export abstract class DomCommentArea extends CommentArea {
         this.itemCallbacks.forEach(c => c.added?.(commentItem))
       })
       removedCommentElements.forEach(n => {
-        const id = this.getCommentId(n)
-        const index = this.items.findIndex(item => item.id === id)
+        // Pinned and ordinary occurrences of the same comment can share an ID.
+        const index = this.items.findIndex(item => item.element === n)
         if (index !== -1) {
           const [commentItem] = this.items.splice(index, 1)
           this.itemCallbacks.forEach(c => c.removed?.(commentItem))

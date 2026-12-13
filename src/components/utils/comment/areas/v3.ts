@@ -93,7 +93,9 @@ export class CommentAreaV3 extends CommentArea {
         const newReplies = getReplies()
         const hasUpdate =
           item.replies.length !== newReplies.length ||
-          !item.replies.every(r => newReplies.some(newReply => newReply.id === r.id))
+          item.replies.some(
+            (r, i) => r.id !== newReplies[i].id || r.element !== newReplies[i].element,
+          )
         if (hasUpdate) {
           item.replies = newReplies
           item.dispatchRepliesUpdate(item.replies)

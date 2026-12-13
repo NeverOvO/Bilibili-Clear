@@ -15,13 +15,14 @@ const protectedDefaults = [
   'liveGiftBox',
   'removeLiveWatermark',
   'subscribeTimeShow',
+  'ipShow',
 ]
 
 test('every bundled feature has one primary settings category, plus optional shortcuts', () => {
   const names = manifest.components.map(item => item.name)
   const pages = categories.filter(category => category.name !== 'frequent')
   const entries = pages.flatMap(category => category.groups.flatMap(group => group.ids))
-  assert.equal(names.length, 31)
+  assert.equal(names.length, 32)
   assert.equal(new Set(entries).size, entries.length)
   for (const name of [...names, ...protectedDefaults]) {
     assert.ok(names.includes(name) && entries.includes(name), name)
@@ -36,7 +37,6 @@ test('old bundled scripts cannot be reactivated through imports or old update UR
     'checkInCenter',
     'badgeKeepalive',
     'deleteFeeds',
-    'ipShow',
     'downloadEmoticons',
     'hideLivePlayerBlur',
   ]
@@ -48,15 +48,19 @@ test('old bundled scripts cannot be reactivated through imports or old update UR
         enabled: true,
         options: {
           urls: {
-            components: { deleteFeeds: { url: 'https://example.com/d.js' } },
+            components: {
+              deleteFeeds: { url: 'https://example.com/d.js' },
+              ipShow: { url: 'https://example.com/ip.js' },
+            },
             plugins: { [recent]: { url: 'https://example.com/r.js' } },
           },
         },
       },
       disableScrollVolume: { enabled: false, options: {} },
+      ipShow: { enabled: false, options: {} },
     },
     userComponents: Object.fromEntries(
-      [...removed, 'thirdParty'].map(name => [
+      [...removed, 'ipShow', 'thirdParty'].map(name => [
         name,
         {
           code: 'old source',
@@ -72,9 +76,32 @@ test('old bundled scripts cannot be reactivated through imports or old update UR
   assert.deepEqual(next.userPlugins, {})
   assert.deepEqual(next.components.autoUpdate.options.urls, { components: {}, plugins: {} })
   assert.equal(next.components.disableScrollVolume.enabled, false)
+  assert.equal(next.components.ipShow.enabled, false)
+  assert.ok(!manifest.retiredComponents.includes('ipShow'))
   for (const name of removed) {
     assert.equal(next.components[name].options.stored, 'kept')
     assert.ok(!manifest.components.some(component => component.name === name))
   }
   assert.deepEqual(migrateSettings(next, manifest), next)
+})
+
+test('comment levels become visible once without resetting subsequent choices', () => {
+  const settings = {
+    components: {
+      simplifyComments: {
+        enabled: true,
+        options: {
+          'switch-userLevel': true,
+          'switch-fansMedal': true,
+          simplifyOptions: { switches: { userLevel: { defaultValue: true } } },
+        },
+      },
+    },
+  }
+  const migrated = migrateSettings(settings, manifest)
+  const options = migrated.components.simplifyComments.options
+  assert.equal(options['switch-userLevel'], false)
+  assert.equal(options['switch-fansMedal'], true)
+  options['switch-userLevel'] = true
+  assert.deepEqual(migrateSettings(migrated, manifest), migrated)
 })

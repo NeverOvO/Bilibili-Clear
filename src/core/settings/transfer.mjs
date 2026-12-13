@@ -188,6 +188,19 @@ export const migrateSettings = (input, manifest) => {
     }
     delete migrated.components.autoUpdate?.options?.urls?.plugins?.[name]
   }
+  // Previous installs saved both the hide switch and its old default. Migrate that
+  // default once, so choosing to hide levels again survives subsequent page loads.
+  const comments = migrated.components.simplifyComments?.options
+  const level = comments?.simplifyOptions?.switches?.userLevel
+  if (comments && (level?.defaultValue === true || !comments.simplifyOptions)) {
+    if (comments['switch-userLevel'] === true) {
+      comments['switch-userLevel'] = false
+    }
+    if (isRecord(level)) {
+      level.defaultValue = false
+      level.displayName = '隐藏账号等级'
+    }
+  }
   const navbar = migrated.components.customNavbar?.options
   if (navbar) {
     const aliases = { gamesIframe: 'games', livesIframe: 'lives', mangaIframe: 'manga' }

@@ -72,25 +72,76 @@ const appendUid = (row: HTMLElement, uid: string) => {
   return () => window.clearTimeout(timer)
 }
 
-export const createAuthorRow = (uid: string, verified: ReturnType<typeof verificationInfo>) => {
-  const element = document.createElement('div')
-  element.className = 'clear-comment-author'
-  if (verified) {
-    const badge = document.createElement('span')
-    badge.className = 'clear-comment-verification'
-    badge.classList.add(verified.label === '个人认证' ? 'is-personal' : 'is-organization')
-    badge.append(makeText('clear-comment-type', verified.label))
-    if (verified.description) {
-      badge.append(makeText('clear-comment-description', verified.description))
-    }
-    element.append(badge)
+// The level can be a link or live in the user-info component's own shadow root.
+// Keep the copy button outside profile links, including when the level is hidden.
+const uidPosition = (header: HTMLElement) => {
+  const info = header.matches('bili-comment-user-info')
+    ? header
+    : header.querySelector('bili-comment-user-info')
+  const scope = info?.shadowRoot ?? header
+  const label =
+    scope.querySelector('#user-level, .user-level, .level-link, .level') ??
+    scope.querySelector('#user-name, .user-name, .name')
+  const link = label?.closest('a, button')
+  const anchor = link && scope.contains(link) ? link : label
+  const parent = anchor?.parentElement ?? scope
+  const host = anchor?.parentElement ?? (info?.shadowRoot ? info : header)
+  return { anchor, parent, host }
+}
+
+const createVerification = (verified: ReturnType<typeof verificationInfo>) => {
+  if (!verified) {
+    return undefined
   }
-  const disposeUid = uid ? appendUid(element, uid) : undefined
+  const row = document.createElement('div')
+  row.className = 'clear-comment-author'
+  const badge = document.createElement('span')
+  badge.className = 'clear-comment-verification'
+  badge.classList.add(verified.label === '个人认证' ? 'is-personal' : 'is-organization')
+  badge.append(makeText('clear-comment-type', verified.label))
+  if (verified.description) {
+    badge.append(makeText('clear-comment-description', verified.description))
+  }
+  row.append(badge)
+  return row
+}
+
+export const createAuthorRow = (uid: string, verified: ReturnType<typeof verificationInfo>) => {
+  const verification = createVerification(verified)
+  const group = uid ? makeText('clear-comment-uid-group', '') : undefined
+  const disposeUid = group ? appendUid(group, uid) : undefined
+  let lastHeader: HTMLElement | undefined
+  let lastAnchor: Element | null
+  let host: Element | undefined
+
   return {
-    element,
+    place(header: HTMLElement) {
+      if (verification && (lastHeader !== header || verification.parentNode !== header.parentNode)) {
+        header.after(verification)
+      }
+      lastHeader = header
+      if (!group) {
+        return
+      }
+      const position = uidPosition(header)
+      if (lastAnchor === position.anchor && group.parentNode === position.parent) {
+        return
+      }
+      host?.classList.remove('clear-comment-uid-host')
+      host = position.host
+      host.classList.add('clear-comment-uid-host')
+      lastAnchor = position.anchor
+      if (position.anchor) {
+        position.anchor.after(group)
+      } else {
+        position.parent.append(group)
+      }
+    },
     remove() {
       disposeUid?.()
-      element.remove()
+      group?.remove()
+      host?.classList.remove('clear-comment-uid-host')
+      verification?.remove()
     },
   }
 }

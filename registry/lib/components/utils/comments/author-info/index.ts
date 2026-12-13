@@ -29,7 +29,6 @@ const mount = (item: CommentItem) => {
   }
   const shadow = item.shadowDomEntry
   let row: ReturnType<typeof createAuthorRow> | undefined
-  let lastHeader: HTMLElement | undefined
   let lastUid: string | undefined
   let lastVerification: ReturnType<typeof verificationInfo>
 
@@ -48,26 +47,23 @@ const mount = (item: CommentItem) => {
         desc: header?.dataset.clearVerifyDesc,
       },
     )
-    if (
-      row?.element.isConnected &&
-      lastHeader === header &&
-      row.element.parentNode === header?.parentNode &&
-      lastUid === uid &&
-      lastVerification?.label === verified?.label &&
-      lastVerification?.description === verified?.description
-    ) {
-      return
-    }
-    row?.remove()
-    row = undefined
     if (!header || (!uid && !verified)) {
+      row?.remove()
+      row = undefined
       return
     }
-    lastHeader = header
-    lastUid = uid
-    lastVerification = verified
-    row = createAuthorRow(uid, verified)
-    header.after(row.element)
+    if (
+      !row ||
+      lastUid !== uid ||
+      lastVerification?.label !== verified?.label ||
+      lastVerification?.description !== verified?.description
+    ) {
+      row?.remove()
+      lastUid = uid
+      lastVerification = verified
+      row = createAuthorRow(uid, verified)
+    }
+    row.place(header)
   }
 
   // Reuse the thread's existing shadow observer for late headers and recycled comments.

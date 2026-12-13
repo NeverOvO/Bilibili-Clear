@@ -2,7 +2,7 @@
   "simplifyComments": {
     "switch-userPendent": true,
     "switch-replyEditor": false,
-    "switch-userLevel": true,
+    "switch-userLevel": false,
     "switch-decorateAndTime": true,
     "switch-fansMedal": true,
     "switch-subReplyNewLine": true,

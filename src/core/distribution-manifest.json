@@ -6,6 +6,11 @@
   "compatibilityVersion": "2.11.5.2",
   "components": [
     {
+      "name": "ipShow",
+      "id": "utils/ip-show",
+      "displayName": "评论区IP属地显示"
+    },
+    {
       "name": "downloadSubtitle",
       "id": "video/subtitle/download",
       "displayName": "下载字幕"
@@ -163,7 +168,6 @@
   ],
   "plugins": [],
   "retiredComponents": [
-    "ipShow",
     "badgeKeepalive",
     "checkInCenter",
     "hideLivePlayerBlur",

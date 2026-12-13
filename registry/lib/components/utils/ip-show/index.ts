@@ -1,17 +1,26 @@
 import { defineComponentMetadata } from '@/components/define'
-import { CommentItem, CommentReplyItem } from '@/components/utils/comment-apis'
+import type { CommentItem, CommentReplyItem } from '@/components/utils/comment-apis'
+import { childList } from '@/core/observer'
 import { select } from '@/core/spin-query'
 
-// 新版评论区IP属地获取
-const getIpLocation = (item: CommentReplyItem) => {
-  const reply = item.frameworkSpecificProps
-  return reply?.reply_control?.location ?? undefined
+type ReplyData = { reply_control?: { location?: unknown } }
+
+const getIpLocation = (reply?: ReplyData) => {
+  const value = reply?.reply_control?.location
+  return typeof value === 'string' ? value.trim() : ''
 }
 
-let version = 2
-let bbComment: any
+const legacyLocation = (reply: ReplyData, compact = false) => {
+  const value = getIpLocation(reply)
+  if (!value) {
+    return ''
+  }
+  const spacing = compact ? '' : '&emsp;'
+  return `<span class="reply-location">${spacing}${lodash.escape(value)}</span>`
+}
 
-const marginLeft = 15
+let bbComment: any
+let legacyObserver: MutationObserver | undefined
 
 // 带IP属地显示的评论创建
 const createListCon = function listCon(item, i, pos) {
@@ -28,11 +37,7 @@ const createListCon = function listCon(item, i, pos) {
     this._createPlatformDom(item.content.plat),
     '<span class="time-location">',
     '<span class="reply-time">'.concat(this._formateTime(item.ctime), '</span>'),
-    item?.reply_control?.location
-      ? `<span class="reply-location" style="margin-left:${marginLeft}px;">${
-          item?.reply_control?.location || ''
-        }</span>`
-      : '',
+    legacyLocation(item),
     '</span>',
     item.lottery_id
       ? ''
@@ -91,11 +96,7 @@ const createSubReplyItem = function subReply(item, i) {
     '<div class="info">',
     '<span class="time-location">',
     '<span class="reply-time">'.concat(this._formateTime(item.ctime), '</span>'),
-    item?.reply_control?.location
-      ? `<span class="reply-location" style="margin-left:${marginLeft}px;">${
-          item?.reply_control?.location || ''
-        }</span>`
-      : '',
+    legacyLocation(item),
     '</span>',
     `<span class="like ${item.action === 1 ? 'liked' : ''}"><i></i><span>${
       item.like ? item.like : ''
@@ -138,9 +139,7 @@ const blackroomCreateListCon = function listCon(e, n, t) {
     e.floor ? `<span class="floor">#${e.floor}</span>` : '',
     this._createPlatformDom(e.content.plat),
     `<span class="time">${this._formateTime(e.ctime)}</span>`,
-    e?.reply_control?.location
-      ? `<span style="margin-left:${marginLeft - 15}px;">${e?.reply_control?.location || ''}</span>`
-      : '',
+    legacyLocation(e, true),
     e.lottery_id
       ? ''
       : `<span class="like ${1 === e.action ? 'liked' : ''}"><i></i><span>${
@@ -200,9 +199,7 @@ const blackroomCreateSubReplyItem = function subReply(e, n) {
     '</div>',
     '<div class="info">',
     `<span class="time">${this._formateTime(e.ctime)}</span>`,
-    e?.reply_control?.location
-      ? `<span style="margin-left:${marginLeft - 15}px;">${e?.reply_control?.location || ''}</span>`
-      : '',
+    legacyLocation(e, true),
     `<span class="like ${1 === e.action ? 'liked' : ''}"><i></i><span>${
       e.like || ''
     }</span></span>`,
@@ -219,10 +216,13 @@ const blackroomCreateSubReplyItem = function subReply(e, n) {
   return t
 }
 
-const observer = new MutationObserver(mutations => {
-  mutations.forEach(() => {
-    // 监听旧版评论区全局变量
-    if (typeof unsafeWindow.bbComment !== 'undefined') {
+// Metadata is imported even when disabled. Only hook the legacy renderer on activation.
+export const prepareEarly = () => {
+  if (legacyObserver || !document.head) {
+    return
+  }
+  ;[legacyObserver] = childList(document.head, (_, observer) => {
+    if (unsafeWindow.bbComment?.prototype) {
       // 评论创建函数替换
       bbComment = unsafeWindow.bbComment
       if (unsafeWindow.location.href.split('/')[3] === 'blackroom') {
@@ -265,59 +265,62 @@ const observer = new MutationObserver(mutations => {
         bbComment.prototype._createListCon = createListCon
         bbComment.prototype._createSubReplyItem = createSubReplyItem
       }
-      version = 1
       observer.disconnect()
     }
   })
-})
-
-observer.observe(document.head, { childList: true })
+}
 
 const processItems = (items: CommentReplyItem[]) => {
   items.forEach(async item => {
-    const location = getIpLocation(item)
-    if (location === undefined) {
+    const location = getIpLocation(item?.frameworkSpecificProps)
+    if (!location || !item?.element?.isConnected) {
       return
     }
-    const replyTime = await (() => {
-      if (item.shadowDomEntry) {
-        return select(() => item.shadowDomEntry.querySelector('#pubdate'), {
-          queryInterval: 100,
-          maxRetry: 30,
-        })
-      }
-      return (
-        item.element.querySelector('.reply-info>.reply-time') ??
+
+    const shadow = item.shadowDomEntry
+    const replyTime = shadow
+      ? await select(() => shadow.querySelector('#pubdate'), { queryInterval: 100, maxRetry: 30 })
+      : item.element.querySelector('.reply-info>.reply-time') ??
         item.element.querySelector('.sub-reply-info>.sub-reply-time')
-      )
-    })()
-    if (replyTime === null) {
+    if (!replyTime?.isConnected) {
       return
     }
-    const existingLocation = replyTime.querySelector('.ip-location') as HTMLElement | null
-    if (existingLocation !== null) {
-      existingLocation.innerText = location
+    const label = replyTime.querySelector('.ip-location')
+    if (label) {
+      if (label.textContent !== location) {
+        label.textContent = location
+      }
+      return
+    }
+    if (replyTime.textContent?.includes(location)) {
       return
     }
 
     const replyLocation = document.createElement('span')
     replyLocation.className = 'ip-location'
-    replyLocation.style.marginLeft = `${marginLeft}px`
-    replyLocation.innerText = location
-    replyTime.appendChild(replyLocation)
+    replyLocation.textContent = location
+    replyTime.append('\u2003', replyLocation)
   })
 }
 
+const onRepliesUpdate = (event: CustomEvent<CommentReplyItem[]>) => processItems(event.detail)
+
 const entry = async () => {
+  prepareEarly()
   const { forEachCommentItem } = await import('@/components/utils/comment-apis')
-  const addIpLocation = (comment: CommentItem) => {
-    if (version === 2) {
-      processItems([comment, ...comment.replies])
-      comment.addEventListener('repliesUpdate', replies => processItems(replies.detail))
-    }
-  }
   forEachCommentItem({
-    added: addIpLocation,
+    added: (comment: CommentItem) => {
+      if (!comment.frameworkSpecificProps) {
+        return
+      }
+      if (legacyObserver) {
+        legacyObserver.disconnect()
+        legacyObserver = undefined
+      }
+      processItems([comment, ...comment.replies])
+      comment.addEventListener('repliesUpdate', onRepliesUpdate)
+    },
+    removed: comment => comment?.removeEventListener('repliesUpdate', onRepliesUpdate),
   })
 }
 

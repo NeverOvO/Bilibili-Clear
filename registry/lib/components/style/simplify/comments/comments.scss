@@ -322,11 +322,6 @@
       }
       .user {
         margin-right: 120px;
-        .level {
-          visibility: hidden;
-          width: 0;
-          margin: 0;
-        }
         .text-con {
           white-space: pre-wrap;
           display: block;
@@ -338,9 +333,6 @@
         @include hide();
       }
       > .con {
-        .level-link {
-          @include hide();
-        }
         > .reply-box {
           transform: translateX(0%);
         }
@@ -456,8 +448,16 @@ body.dark .panel-area .bb-comment {
     display: block;
   }
 }
-.comment-area .dynamic-level {
-  @include hide();
+body.simplifyComments-switch-userLevel {
+  .bb-comment .comment-list .list-item {
+    .user .level,
+    .level-link {
+      @include hide();
+    }
+  }
+  .comment-area .dynamic-level {
+    @include hide();
+  }
 }
 .dynamic-like,
 .dynamic-hate {

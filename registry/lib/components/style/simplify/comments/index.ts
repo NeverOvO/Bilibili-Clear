@@ -10,8 +10,8 @@ export const component = wrapSwitchOptions({
   dimAt: false,
   switches: {
     userLevel: {
-      defaultValue: true,
-      displayName: '用户等级',
+      defaultValue: false,
+      displayName: '隐藏账号等级',
     },
     decorateAndTime: {
       defaultValue: true,

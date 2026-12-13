@@ -4,13 +4,13 @@
 
 Bilibili Clear 让你按天看关注更新，接着看没看完的视频，随时切回 B 站原版首页。所有内置功能随脚本安装，可独立开关。
 
-由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。正式版为 **4.1.4**，测试版为 **4.2.0 Beta 4**（`4.2.0.4`）。以下界面和功能说明对应测试版。
+由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。正式版为 **4.2.2**，测试版为 **4.2.1 Beta 1**（`4.2.1.1`）。以下界面和功能说明对应测试版。
 
 [安装](#安装) · [功能](#内置功能) · [迁移设置](#迁移已有设置) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/NeverOvO/Bilibili-Clear/issues)
 
 ## 两种首页
 
-新安装默认用**原版精简**。在首页右上角选择**关注极简**，或进入「设置 → 常用设置」切换。更新保留已保存的选择。B4 移除了竖屏模式及其独立播放器、推荐请求和预加载。
+新安装默认用**原版精简**。在首页右上角选择**关注极简**，或进入「设置 → 常用设置」切换。更新保留已保存的选择。4.2.0 Beta 4 移除了竖屏模式及其独立播放器、推荐请求和预加载。
 
 - **视频**按天显示已确认关注的作者发布的内容。在「全部视频」「未看完」「已看完」之间切换，封面底部显示播放进度。使用封面上的时钟单条添加，也可以按天或按筛选结果批量添加到[稍后再看](https://www.bilibili.com/watchlater/list#/list)。
 - **帖子**可以原地展开长文、查看大图、打开原帖和评论。疑似广告默认折叠，可能误判，可展开查看。「只看抽奖」筛选已加载的动态，参加抽奖仍由 B 站官方页面处理。
@@ -53,7 +53,7 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 ## 观看标记与同步范围
 
-开始播放后，进度达到 95% 或剩余不足 30 秒会显示完成标记。多 P 视频需逐段达到完成条件。标记不会改写真实播放位置。未读取到记录的视频也留在「未看完」，方便继续查找。
+开始播放后，进度达到 95% 或剩余不足 30 秒时，封面会变灰，中央显示「看完了」圆形印章。多 P 视频需逐段达到完成条件。标记不会改写真实播放位置。未读取到记录的视频也留在「未看完」，方便继续查找。
 
 本地按账号保留最近观看的 1000 个视频。进入关注首页自动同步最近 90 条。手动「同步观看记录」向前补充最近 7 天，每次最多 30 页、900 条。页面显示实际覆盖范围，失败后可重试，已经取得的记录继续保留。
 
@@ -63,9 +63,9 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 在桌面浏览器中安装脚本管理器后，打开以下链接并完成安装：
 
-**[安装正式版 4.1.4](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
+**[安装正式版 4.2.2](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
 
-**[安装 4.2.0 Beta 4](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
+**[安装 4.2.1 Beta 1](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
 
 正式版从 `master` 获取更新，测试版从 `beta` 获取更新。已安装旧测试版时，可在脚本管理器中检查更新。切换渠道时，点击对应安装链接覆盖安装，再刷新已打开的 B 站页面即可。
 
@@ -122,7 +122,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次测试版的改动和验证范围见 [4.2.0 Beta 4 更新记录](CHANGELOG.md)和[测试审计记录](doc/release-4.2.0-beta4-audit.md)。正式版的结果见 [4.1.4 发行说明](https://github.com/NeverOvO/Bilibili-Clear/releases/tag/v4.1.4)。此前版本的审计见 [4.1.3 审计记录](doc/release-4.1.3-audit.md)和 [4.1.1 审计记录](doc/release-4.1.1-audit.md)。移动端不在当前适配范围。
+本次改动见 [4.2.1 Beta 1 更新记录](CHANGELOG.md)。此前版本的验证范围见 [4.2.0 Beta 4 测试审计记录](doc/release-4.2.0-beta4-audit.md)和 [4.2.1 正式版测试审计记录](https://github.com/NeverOvO/Bilibili-Clear/blob/v4.2.1/doc/release-4.2.1-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

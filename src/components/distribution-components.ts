@@ -11,6 +11,7 @@ interface DistributionModule {
 /** Modules are evaluated after the userscript globals and core settings exist. */
 const loaders: Record<string, () => Promise<DistributionModule>> = {
   clearHome: () => import('../../registry/lib/components/style/clear-home'),
+  commentAuthorInfo: () => import('../../registry/lib/components/utils/comments/author-info'),
   ipShow: () => import('../../registry/lib/components/utils/ip-show'),
   downloadSubtitle: () => import('../../registry/lib/components/video/subtitle/download'),
   viewCover: () => import('../../registry/lib/components/utils/view-cover'),

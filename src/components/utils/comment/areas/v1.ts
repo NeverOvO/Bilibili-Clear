@@ -4,6 +4,9 @@ import { CommentReplyItem } from '../reply-item'
 import { DomCommentArea } from './dom'
 
 export class CommentAreaV1 extends DomCommentArea {
+  // Nested .reply-item nodes belong to their parent thread, not the root list.
+  protected override readonly replyItemSelector = '.list-item.reply-wrap'
+
   getMenuElement(item: CommentReplyItem): HTMLElement | null {
     if (!this.element.contains(item.element)) {
       return null

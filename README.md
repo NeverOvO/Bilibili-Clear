@@ -4,7 +4,7 @@
 
 Bilibili Clear 让你按天看关注更新，接着看没看完的视频，随时切回 B 站原版首页。所有内置功能随脚本安装，可独立开关。
 
-由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。正式版为 **4.2.3**，测试版为 **4.2.2 Beta 1**（`4.2.2.1`）。以下界面和功能说明对应测试版。
+由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。正式版为 **4.2.3**，测试版为 **4.2.3 Beta 1**（`4.2.3.1`）。以下界面和功能说明对应测试版。
 
 [安装](#安装) · [功能](#内置功能) · [迁移设置](#迁移已有设置) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/NeverOvO/Bilibili-Clear/issues)
 
@@ -53,6 +53,9 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 ## 评论区显示
 
+- 「设置 → 动态与评论 → 评论区」中的「评论认证与 UID」默认开启。普通一级评论的用户名下方会显示 UID。有认证时，浅橙色标签代表个人，浅蓝色代表机构。认证说明随标签展示，长文本会换行。未提供说明时只显示类别。楼中楼保持原样。
+- 点击灰蓝色 UID 标签，或用键盘选中后按回车，复制纯数字号码。浏览器阻止写入时，会选中号码并提示手动复制。作者信息只取自已加载的评论，无需访问个人主页。
+- 「简化评论区 → 显示粉丝勋章」默认勾选。旧版隐藏勋章的设置会在首次升级时改为显示。之后取消勾选，刷新后仍会保留。直播间设置不受影响。
 - 在「设置 → 动态与评论 → 评论区」中开启「评论区IP属地显示」，刷新页面后可在评论和回复的时间旁查看 B 站提供的属地。新安装默认开启，已有开关沿用原选择。B 站未提供时留空。脚本不会查询或显示具体 IP 地址。
 - 账号等级默认沿用 B 站原生显示。旧版「简化评论区」中跟随旧默认值隐藏的等级会在升级时恢复。如需隐藏，在「简化评论区」中勾选「隐藏账号等级」即可，粉丝勋章仍单独控制。
 
@@ -70,7 +73,7 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 **[安装正式版 4.2.3](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
 
-**[安装 4.2.2 Beta 1](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
+**[安装 4.2.3 Beta 1](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)**
 
 正式版从 `master` 获取更新，测试版从 `beta` 获取更新。已安装旧测试版时，可在脚本管理器中检查更新。切换渠道时，点击对应安装链接覆盖安装，再刷新已打开的 B 站页面即可。
 
@@ -82,13 +85,13 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 ## 内置功能
 
-测试版内置 [32 项功能](src/core/distribution-manifest.json)，新安装默认开启，按适用页面运行。已手动关闭的项目沿用原选择。
+测试版内置 [33 项功能](src/core/distribution-manifest.json)，新安装默认开启，按适用页面运行。已手动关闭的项目沿用原选择。
 
 | 设置分类 | 功能 |
 | --- | --- |
 | 首页与导航 | 首页模式与观看进度、简化首页、删除广告、屏蔽黑名单 UP 主、自定义顶栏、关注时间显示 |
 | 视频播放 | 快捷键扩展、禁止滚轮调音量、删除视频弹窗、隐藏视频标题层、禁用特殊弹幕样式、隐藏视频推荐、隐藏直播推荐、展开视频简介 |
-| 动态与评论 | 展开动态内容、动态反折叠、禁止跳转动态详情、复制动态链接、评论区 IP 属地显示、简化评论区、快速收起评论、专栏复制优化 |
+| 动态与评论 | 展开动态内容、动态反折叠、禁止跳转动态详情、复制动态链接、评论认证与 UID、评论区 IP 属地显示、简化评论区、快速收起评论、专栏复制优化 |
 | 直播 | 简化直播间、自动收起直播侧栏、删除直播水印、直播弹幕发送栏、直播全屏包裹 |
 | 下载与资源 | 下载视频、下载音频、下载弹幕、下载字幕、查看封面 |
 
@@ -127,7 +130,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次改动见 [4.2.2 Beta 1 更新记录](CHANGELOG.md)。此前版本的验证范围见 [4.2.0 Beta 4 测试审计记录](doc/release-4.2.0-beta4-audit.md)和 [4.2.1 正式版测试审计记录](https://github.com/NeverOvO/Bilibili-Clear/blob/v4.2.1/doc/release-4.2.1-audit.md)。移动端不在当前适配范围。
+本次改动见 [4.2.3 Beta 1 更新记录](CHANGELOG.md)和[测试审计记录](doc/release-4.2.3-beta1-audit.md)。此前版本的验证范围见 [4.2.0 Beta 4 测试审计记录](doc/release-4.2.0-beta4-audit.md)和 [4.2.1 正式版测试审计记录](https://github.com/NeverOvO/Bilibili-Clear/blob/v4.2.1/doc/release-4.2.1-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

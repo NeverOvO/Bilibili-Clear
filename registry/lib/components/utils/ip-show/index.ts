@@ -2,6 +2,7 @@ import { defineComponentMetadata } from '@/components/define'
 import type { CommentItem, CommentReplyItem } from '@/components/utils/comment-apis'
 import { childList } from '@/core/observer'
 import { select } from '@/core/spin-query'
+import { verificationInfo } from '../comments/author-info/identity'
 
 type ReplyData = { reply_control?: { location?: unknown } }
 
@@ -19,6 +20,19 @@ const legacyLocation = (reply: ReplyData, compact = false) => {
   return `<span class="reply-location">${spacing}${lodash.escape(value)}</span>`
 }
 
+// The legacy comment API keeps only DOM nodes. Preserve the server's public
+// verification fields on the root header so the author component can read them.
+const legacyVerification = (item: any) => {
+  const data = item?.member?.official_verify
+  const verified = verificationInfo(data)
+  if (!verified) {
+    return ''
+  }
+  return ` data-clear-verify-type="${data.type}" data-clear-verify-desc="${lodash.escape(
+    verified.description,
+  )}"`
+}
+
 let bbComment: any
 let legacyObserver: MutationObserver | undefined
 
@@ -27,7 +41,7 @@ const createListCon = function listCon(item, i, pos) {
   const blCon = this._parentBlacklistDom(item, i, pos)
   const con = [
     `<div class="con ${pos === i ? 'no-border' : ''}">`,
-    `<div class="user">${this._createNickNameDom(item)}`,
+    `<div class="user"${legacyVerification(item)}>${this._createNickNameDom(item)}`,
     this._createLevelLink(item),
     this._identity(item.mid, item.assist, item.member.fans_detail),
     `${this._createNameplate(item.member.nameplate) + this._createUserSailing(item)}</div>`,
@@ -120,7 +134,7 @@ const blackroomCreateListCon = function listCon(e, n, t) {
   const r = this._parentBlacklistDom(e, n, t)
   const i = [
     `<div class="con ${t === n ? 'no-border' : ''}">`,
-    `<div class="user">${this._identity(e.mid, e.assist, e.member.fans_detail)}`,
+    `<div class="user"${legacyVerification(e)}>${this._identity(e.mid, e.assist, e.member.fans_detail)}`,
     `<a data-usercard-mid="${e.mid}" href="//space.bilibili.com/${
       e.mid
     }" target="_blank" class="name ${this._createVipClass(
@@ -280,8 +294,8 @@ const processItems = (items: CommentReplyItem[]) => {
     const shadow = item.shadowDomEntry
     const replyTime = shadow
       ? await select(() => shadow.querySelector('#pubdate'), { queryInterval: 100, maxRetry: 30 })
-      : item.element.querySelector('.reply-info>.reply-time') ??
-        item.element.querySelector('.sub-reply-info>.sub-reply-time')
+      : (item.element.querySelector('.reply-info>.reply-time') ??
+        item.element.querySelector('.sub-reply-info>.sub-reply-time'))
     if (!replyTime?.isConnected) {
       return
     }

@@ -1,4 +1,6 @@
 import { childListSubtree } from '@/core/observer'
+import { shadowDomObserver, ShadowRootEvents } from '@/core/shadow-root'
+import type { ShadowDomEntry } from '@/core/shadow-root/dom-entry'
 import { getCommentArea } from './comment-area'
 import {
   CommentAreaCallback,
@@ -33,6 +35,13 @@ export class CommentAreaManager {
       records.forEach(r => {
         r.addedNodes.forEach(n => this.observeAreas(n))
       })
+    })
+    // A whole comment section can arrive inside a wrapper. Reuse the shadow observer
+    // instead of scanning every added subtree for comment sections.
+    shadowDomObserver.addEventListener(ShadowRootEvents.Added, (e: CustomEvent<ShadowDomEntry>) => {
+      if (e.detail.element.localName === 'bili-comments') {
+        this.observeAreas(e.detail.element)
+      }
     })
     this.initialized = true
     dqa(CommentAreaManager.commentAreaSelectors).forEach(it => this.observeAreas(it))
@@ -77,9 +86,16 @@ export class CommentAreaManager {
     const pair = CommentArea.resolveCallbackPair(input)
     this.commentAreas.forEach(it => pair.added?.(it))
     this.commentAreaCallbacks.push(pair)
+    return () => {
+      deleteValue(this.commentAreaCallbacks, current => current === pair)
+    }
   }
 
   forEachCommentItem(callbacks: CommentCallbackPair<CommentItemCallback>) {
-    this.forEachCommentArea(area => area.forEachCommentItem(callbacks))
+    const unsubscribe = this.forEachCommentArea(area => area.forEachCommentItem(callbacks))
+    return () => {
+      unsubscribe()
+      this.commentAreas.forEach(area => area.removeCommentItemListener(callbacks))
+    }
   }
 }

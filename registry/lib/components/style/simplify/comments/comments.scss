@@ -213,9 +213,6 @@
 
   .nameplate,
   .comment-header .tabs-order li.on::after,
-  .true-love,
-  .medal,
-  .medal-level,
   .reply-notice,
   .sailing,
   .perfect-reply {
@@ -446,6 +443,13 @@ body.dark .panel-area .bb-comment {
   }
   .text {
     display: block;
+  }
+}
+body.simplify-comment:not(.simplifyComments-switch-showFansMedal) .bb-comment {
+  .true-love,
+  .medal,
+  .medal-level {
+    @include hide();
   }
 }
 body.simplifyComments-switch-userLevel {

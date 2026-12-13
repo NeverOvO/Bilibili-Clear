@@ -164,6 +164,9 @@ export class CommentAreaV3 extends CommentArea {
     this.commentAreaEntry?.removeEventListener(ShadowRootEvents.Added, this.handleEntryAdded)
     this.commentAreaEntry?.removeEventListener(ShadowRootEvents.Removed, this.handleEntryRemoved)
     this.areaObserverDisposer?.()
+    this.items.forEach(item => this.itemCallbacks.forEach(pair => pair.removed?.(item)))
+    this.items = []
+    this.itemEntryMap.clear()
     this.finishObservation?.()
     this.finishObservation = undefined
   }

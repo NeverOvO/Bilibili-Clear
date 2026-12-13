@@ -16,13 +16,14 @@ const protectedDefaults = [
   'removeLiveWatermark',
   'subscribeTimeShow',
   'ipShow',
+  'commentAuthorInfo',
 ]
 
 test('every bundled feature has one primary settings category, plus optional shortcuts', () => {
   const names = manifest.components.map(item => item.name)
   const pages = categories.filter(category => category.name !== 'frequent')
   const entries = pages.flatMap(category => category.groups.flatMap(group => group.ids))
-  assert.equal(names.length, 32)
+  assert.equal(names.length, 33)
   assert.equal(new Set(entries).size, entries.length)
   for (const name of [...names, ...protectedDefaults]) {
     assert.ok(names.includes(name) && entries.includes(name), name)
@@ -99,9 +100,11 @@ test('comment levels become visible once without resetting subsequent choices', 
     },
   }
   const migrated = migrateSettings(settings, manifest)
-  const options = migrated.components.simplifyComments.options
+  const { options } = migrated.components.simplifyComments
   assert.equal(options['switch-userLevel'], false)
-  assert.equal(options['switch-fansMedal'], true)
+  assert.equal(options['switch-showFansMedal'], true)
+  assert.ok(!('switch-fansMedal' in options))
+  options['switch-showFansMedal'] = false
   options['switch-userLevel'] = true
   assert.deepEqual(migrateSettings(migrated, manifest), migrated)
 })

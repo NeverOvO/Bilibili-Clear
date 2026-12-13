@@ -43,7 +43,7 @@ $prefix: 'simplifyComments-switch';
     }
   }
 }
-@container style(--#{$prefix}-fansMedal: true) {
+@container style(--#{$prefix}-showFansMedal: false) {
   :host(bili-comment-user-info) {
     bili-comment-user-medal {
       display: none;

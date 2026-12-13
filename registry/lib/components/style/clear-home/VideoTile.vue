@@ -82,14 +82,9 @@
         :title="item.accessBadge"
         >{{ item.accessBadge }}</span
       >
-      <span
-        v-if="progress?.completed"
-        class="clear-watched-mark"
-        aria-label="已看完"
-        title="已看完"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.4 3.5L13 5" /></svg>
-      </span>
+      <div v-if="progress?.completed" class="clear-watched-mask">
+        <span class="clear-watched-stamp"><span>看完了</span><small>Bilibili Clear</small></span>
+      </div>
       <div class="clear-cover-meta">
         <span v-if="item.video.playCount" class="clear-cover-plays"
           >▷ {{ item.video.playCount }}</span

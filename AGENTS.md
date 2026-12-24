@@ -6,6 +6,8 @@ Follow the [feature scope and restrictions](CONTRIBUTING.md#功能范围与限�
 
 ## Project Structure
 
+Prioritize browser compatibility and resilience to upstream page changes. Keep feature-specific DOM adaptation in its owning component. Handle delayed mounts, repeated navigation and player replacement without accumulating listeners or styles. Preserve saved settings, public extension APIs and independent feature loading. Separate toolchain migrations from behavior changes.
+
 - `src/` contains the userscript core, built-in components, shared runtime APIs, settings UI, and other code shipped with the main script.
 - `registry/lib/components/` contains installable components. New components should be placed under the appropriate category directory and use `index.ts` as the webpack entry.
 - `registry/lib/plugins/` contains plugins. Use a plugin when the feature only makes sense as an extension of another component.
@@ -80,7 +82,7 @@ The dev server starts and watches the development core build, serves the local u
 
 ## Validation
 
-Choose validation based on the risk and scope of the change.
+Run only the validation explicitly requested by the user. The commands and CI steps below describe available checks, not permission to start watchers, build, or open a browser. Report any missing browser or account coverage.
 
 - Run `pnpm run type` for TypeScript type checking.
 - Run `pnpm run lint-check` for lint validation.

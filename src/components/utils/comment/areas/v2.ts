@@ -38,7 +38,7 @@ export class CommentAreaV2 extends DomCommentArea {
   /** 获取回复对应的元素 */
   protected getReplyItemElement(parent: HTMLElement, replyId: string) {
     const [replyElement] = dqa(parent, '.sub-reply-item').filter(
-      (it: HTMLElement) => this.getReplyFromVueProps(it).rpid_str === replyId,
+      (it: HTMLElement) => this.getReplyFromVueProps(it)?.rpid_str === replyId,
     )
     return replyElement as HTMLElement
   }
@@ -121,8 +121,8 @@ export class CommentAreaV2 extends DomCommentArea {
       replies: parseReplies(),
       frameworkSpecificProps: vueProps,
     })
-    if (item.replies.length < vueProps.rcount) {
-      const replyBox = dq(element, '.sub-reply-list')
+    const replyBox = dq(element, '.sub-reply-list')
+    if (replyBox) {
       childList(replyBox, records => {
         performance.mark(`parseReplies start ${item.id}`)
         const addedCommentElements: HTMLElement[] = []
@@ -133,10 +133,17 @@ export class CommentAreaV2 extends DomCommentArea {
             }
           })
         })
-        if (addedCommentElements.length === 0) {
+        if (addedCommentElements.length > 0) {
+          this.beforeParse(addedCommentElements)
+        } else if (
+          !records.some(record =>
+            [...record.removedNodes].some(
+              n => n instanceof HTMLElement && n.matches('.sub-reply-item'),
+            ),
+          )
+        ) {
           return
         }
-        this.beforeParse(addedCommentElements)
         item.replies = parseReplies()
         if (records.length !== 0) {
           item.dispatchRepliesUpdate(item.replies)

@@ -1,0 +1,129 @@
+// These tokens also inherit through Bilibili's comment shadow roots.
+html.dark, body.dark, html[data-theme='dark'], body[data-theme='dark'] {
+  --clear-author-personal: #ffc581;
+  --clear-author-organization: #80d6ff;
+  --clear-author-uid-bg: #96b4d12b;
+  --clear-author-fg: #c0cfe0;
+  --clear-author-paper: #263445;
+}
+
+.clear-comment-uid-host,
+:host(.clear-comment-uid-host) {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  max-height: none;
+  white-space: normal;
+}
+
+.clear-comment-author {
+  display: flex;
+  width: 100%;
+  margin: 3px 0 4px;
+}
+
+.clear-comment-uid-group {
+  display: inline-flex;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  max-width: calc(100% - 6px);
+  margin-inline-start: 6px;
+}
+
+.clear-comment-author,
+.clear-comment-uid-group {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  min-width: 0;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--clear-author-fg, var(--text2, #586879));
+  text-align: left;
+
+  .clear-comment-verification,
+  .clear-comment-uid {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 20px;
+    max-width: 100%;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 6px;
+  }
+  .clear-comment-verification {
+    min-width: 0;
+    &.is-personal {
+      color: var(--clear-author-personal, #9c4c05);
+      background-color: #ffab3429;
+    }
+    &.is-organization {
+      color: var(--clear-author-organization, #096796);
+      background-color: #23a8ed21;
+    }
+  }
+  .clear-comment-type {
+    flex: none;
+    font-weight: 500;
+  }
+  .clear-comment-description {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    padding-inline-start: 5px;
+    border-inline-start: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 24%, transparent);
+  }
+  .clear-comment-uid {
+    appearance: none;
+    margin: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--clear-author-uid-bg, #708ca61a);
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    &::after {
+      content: '';
+      box-sizing: border-box;
+      flex: none;
+      width: 8px;
+      height: 9px;
+      margin: 2px 3px 0 0;
+      border: 1.3px solid currentColor;
+      border-radius: 2px;
+      box-shadow: 2px -2px 0 -1px var(--clear-author-paper, var(--bg1, #fff)), 2px -2px 0 currentColor;
+    }
+    &:hover, &:focus-visible {
+      background: #23a8ed26;
+      color: var(--clear-author-organization, #006d9c);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand_blue, #009dcc);
+      outline-offset: 2px;
+    }
+    &[aria-busy] {
+      cursor: progress;
+    }
+  }
+  .clear-comment-feedback:empty {
+    display: none;
+  }
+  .clear-comment-manual {
+    width: 15ch;
+    max-width: 100%;
+    font: inherit;
+    color: inherit;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    background: transparent;
+    padding: 1px 5px;
+  }
+}

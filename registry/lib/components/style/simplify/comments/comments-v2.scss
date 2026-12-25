@@ -57,7 +57,7 @@ $prefix: 'simplifyComments-switch';
       // }
     }
 
-    body.#{$prefix}-fansMedal & {
+    body.simplify-comment:not(.#{$prefix}-showFansMedal) & {
       .fan-badge {
         display: none !important;
       }

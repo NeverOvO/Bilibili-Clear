@@ -17,7 +17,7 @@ export const forEachCommentItem = (callbacks: {
   added?: CommentItemCallback
   removed?: CommentItemCallback
 }) => {
-  commentAreaManager.forEachCommentItem(callbacks)
+  return commentAreaManager.forEachCommentItem(callbacks)
 }
 
 /**

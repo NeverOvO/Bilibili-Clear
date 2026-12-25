@@ -6,14 +6,13 @@ import { getRandomId } from '@/core/utils'
 /** 表示一个基于常规 DOM 结构的评论区 */
 export abstract class DomCommentArea extends CommentArea {
   protected observer?: MutationObserver
-  protected static replyItemClasses = ['list-item.reply-wrap', 'reply-item']
-  protected static replyItemSelector = DomCommentArea.replyItemClasses.map(c => `.${c}`).join(',')
+  protected readonly replyItemSelector: string = '.list-item.reply-wrap, .reply-item'
 
   abstract parseCommentItem(element: HTMLElement): CommentItem
   abstract getCommentId(element: HTMLElement): string
 
   protected isCommentItem(n: Node): n is HTMLElement {
-    return n instanceof HTMLElement && n.matches(DomCommentArea.replyItemSelector)
+    return n instanceof HTMLElement && n.matches(this.replyItemSelector)
   }
 
   /** 在每一轮 CommentItem 解析前调用 */
@@ -26,7 +25,7 @@ export abstract class DomCommentArea extends CommentArea {
       return
     }
     performance.mark('observeItems start')
-    const elements = dqa(this.element, DomCommentArea.replyItemSelector) as HTMLElement[]
+    const elements = dqa(this.element, this.replyItemSelector) as HTMLElement[]
     if (elements.length > 0) {
       this.beforeParse(elements)
       this.items = elements.map(it => this.parseCommentItem(it as HTMLElement))
@@ -60,8 +59,8 @@ export abstract class DomCommentArea extends CommentArea {
         this.itemCallbacks.forEach(c => c.added?.(commentItem))
       })
       removedCommentElements.forEach(n => {
-        const id = this.getCommentId(n)
-        const index = this.items.findIndex(item => item.id === id)
+        // Pinned and ordinary occurrences of the same comment can share an ID.
+        const index = this.items.findIndex(item => item.element === n)
         if (index !== -1) {
           const [commentItem] = this.items.splice(index, 1)
           this.itemCallbacks.forEach(c => c.removed?.(commentItem))

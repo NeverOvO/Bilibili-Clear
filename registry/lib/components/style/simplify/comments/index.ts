@@ -25,9 +25,9 @@ export const component = wrapSwitchOptions({
       defaultValue: true,
       displayName: '编辑框',
     },
-    fansMedal: {
-      defaultValue: false,
-      displayName: '粉丝勋章',
+    showFansMedal: {
+      defaultValue: true,
+      displayName: '显示粉丝勋章',
     },
     eventBanner: {
       defaultValue: true,
@@ -63,7 +63,9 @@ export const component = wrapSwitchOptions({
           return
         }
         const id = `${component.name}.${key}`
-        const styleName = lodash.kebabCase(key.replace(/^switch-/, ''))
+        // The medal switch is positive, while the fallback stylesheet hides medals.
+        const showMedal = key === 'switch-showFansMedal'
+        const styleName = showMedal ? 'fans-medal' : lodash.kebabCase(key.replace(/^switch-/, ''))
         const path = `./${styleName}.scss`
         if (!firefoxStyles.keys().includes(path)) {
           return
@@ -72,7 +74,7 @@ export const component = wrapSwitchOptions({
         addComponentListener(
           id,
           (value: boolean) => {
-            if (value) {
+            if (showMedal ? !value : value) {
               const style = firefoxStyles(path) as string
               addStyle(style, styleName)
               shadowRootStyles.addStyle({

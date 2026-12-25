@@ -1,3 +1,4 @@
+import { deleteValue } from '@/core/utils'
 import type { ShadowDomEntry } from '@/core/shadow-root/dom-entry'
 import type { CommentItem } from '../comment-item'
 import type { CommentReplyItem } from '../reply-item'
@@ -39,5 +40,9 @@ export abstract class CommentArea {
     const pair = CommentArea.resolveCallbackPair(input)
     this.items.forEach(item => pair.added?.(item))
     this.itemCallbacks.push(pair)
+  }
+
+  removeCommentItemListener(pair: CommentCallbackPair<CommentItemCallback>) {
+    deleteValue(this.itemCallbacks, current => current === pair)
   }
 }

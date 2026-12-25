@@ -4,6 +4,9 @@ import { CommentReplyItem } from '../reply-item'
 import { DomCommentArea } from './dom'
 
 export class CommentAreaV1 extends DomCommentArea {
+  // Nested .reply-item nodes belong to their parent thread, not the root list.
+  protected override readonly replyItemSelector = '.list-item.reply-wrap'
+
   getMenuElement(item: CommentReplyItem): HTMLElement | null {
     if (!this.element.contains(item.element)) {
       return null
@@ -44,11 +47,14 @@ export class CommentAreaV1 extends DomCommentArea {
         parent: this,
         id: replyElement.getAttribute('data-id'),
         element: replyElement,
-        userId: replyFace.getAttribute('data-usercard-mid'),
-        userName: replyUser.textContent,
-        content: replyElement.querySelector('.text-con').textContent,
-        timeText: replyElement.querySelector('.info .time, .info .time-location').textContent,
-        likes: parseInt(replyElement.querySelector('.info .like span').textContent, 10),
+        userId:
+          replyFace?.getAttribute('data-usercard-mid') ??
+          replyUser?.getAttribute('data-usercard-mid'),
+        userName: replyUser?.textContent ?? '',
+        content: replyElement.querySelector('.text-con')?.textContent ?? '',
+        timeText:
+          replyElement.querySelector('.info .time, .info .time-location')?.textContent ?? '',
+        likes: parseInt(replyElement.querySelector('.info .like span')?.textContent ?? '0', 10),
         frameworkSpecificProps: undefined,
       })
     }
@@ -64,6 +70,7 @@ export class CommentAreaV1 extends DomCommentArea {
       replies: [],
       frameworkSpecificProps: undefined,
     })
+    item.replies = dqa(element, '.reply-box .reply-item').map(parseReplyItem)
     if (dq(element, '.reply-box .view-more')) {
       const replyBox = dq(element, '.reply-box') as HTMLElement
       childList(replyBox, records => {
@@ -72,8 +79,6 @@ export class CommentAreaV1 extends DomCommentArea {
           item.dispatchRepliesUpdate(item.replies)
         }
       })
-    } else {
-      item.replies = dqa(element, '.reply-box .reply-item').map(parseReplyItem)
     }
     return item
   }

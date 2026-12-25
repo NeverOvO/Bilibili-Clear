@@ -4,7 +4,7 @@
     "switch-replyEditor": false,
     "switch-userLevel": false,
     "switch-decorateAndTime": true,
-    "switch-fansMedal": true,
+    "switch-showFansMedal": true,
     "switch-subReplyNewLine": true,
     "switch-eventBanner": false
   },

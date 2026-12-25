@@ -201,6 +201,17 @@ export const migrateSettings = (input, manifest) => {
       level.displayName = '隐藏账号等级'
     }
   }
+  // The former fansMedal checkbox meant "hide". Start visible on upgrade and
+  // keep any choice already made with the new positive switch, including false.
+  const switches = comments?.simplifyOptions?.switches
+  if (comments && (Object.hasOwn(comments, 'switch-fansMedal') || isRecord(switches?.fansMedal))) {
+    comments['switch-showFansMedal'] ??= true
+    delete comments['switch-fansMedal']
+    if (isRecord(switches?.fansMedal)) {
+      switches.showFansMedal ??= { defaultValue: true, displayName: '显示粉丝勋章' }
+      delete switches.fansMedal
+    }
+  }
   const navbar = migrated.components.customNavbar?.options
   if (navbar) {
     const aliases = { gamesIframe: 'games', livesIframe: 'lives', mangaIframe: 'manga' }

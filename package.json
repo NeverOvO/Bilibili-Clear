@@ -58,7 +58,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-vue": "^10.13.0",
     "fast-sass-loader": "^2.0.1",
-    "glob": "^14.0.6",
+    "glob": "^15.0.14",
     "globals": "^17.15.0",
     "memfs": "4.57.8",
     "postcss": "^8.5.32",
@@ -79,7 +79,7 @@
     "webpack": "^5.112.2",
     "webpack-bundle-analyzer": "^4.10.2",
     "webpack-cli": "^4.10.0",
-    "ws": "^8.23.2",
+    "ws": "^8.23.4",
     "zx": "8.8.5",
     "serve": "^14.2.6",
     "tslib": "^2.8.1"
@@ -103,8 +103,8 @@
       "caniuse-lite": "1.0.30001832",
       "serve>compression": "^1.8.2",
       "cross-spawn@7": "^7.1.1",
-      "ws@7": "^7.5.14",
-      "minimatch@10": "^11.0.12"
+      "ws@7": "^7.5.16",
+      "minimatch@10": "^11.0.26"
     },
     "onlyBuiltDependencies": [
       "@parcel/watcher",

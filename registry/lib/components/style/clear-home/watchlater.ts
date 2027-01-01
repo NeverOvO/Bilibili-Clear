@@ -1,5 +1,10 @@
-import { getCsrf, getUID } from '@/core/utils'
-import { watchlaterList } from '@/components/video/watchlater'
+import { getCsrf } from '@/core/utils'
+import {
+  beginWatchlaterRead,
+  confirmWatchlaterChange,
+  watchlaterAccount,
+  watchlaterList,
+} from '@/components/video/watchlater'
 
 export interface WatchlaterSnapshot {
   count: number
@@ -20,15 +25,8 @@ class WatchlaterError extends Error {
     super(message)
   }
 }
-interface PendingWatchlaterSnapshot {
-  uid: string
-  changes: Map<number, { queued: boolean }>
-  signal?: AbortSignal
-}
-// Each in-flight reader remembers the last confirmed operation for each video.
-const pendingSnapshots = new Set<PendingWatchlaterSnapshot>()
 const requireAccount = (expected?: string) => {
-  const uid = getUID() || ''
+  const uid = watchlaterAccount()
   if (!uid) {
     throw new WatchlaterError('请登录 B 站后使用稍后再看。', true)
   }
@@ -38,28 +36,6 @@ const requireAccount = (expected?: string) => {
   return uid
 }
 const abortError = () => new DOMException('操作已取消', 'AbortError')
-const reflectWatchlaterChange = (
-  aid: number,
-  queued: boolean,
-  uid: string,
-  signal?: AbortSignal,
-) => {
-  requireAccount(uid)
-  if (signal?.aborted) {
-    throw abortError()
-  }
-  for (const snapshot of pendingSnapshots) {
-    if (snapshot.uid === uid && !snapshot.signal?.aborted) {
-      snapshot.changes.set(aid, { queued })
-    }
-  }
-  const index = watchlaterList.indexOf(aid)
-  if (queued && index === -1) {
-    watchlaterList.push(aid)
-  } else if (!queued && index !== -1) {
-    watchlaterList.splice(index, 1)
-  }
-}
 const request = async (path: string, uid: string, signal?: AbortSignal, body?: URLSearchParams) => {
   requireAccount(uid)
   if (signal?.aborted) {
@@ -121,16 +97,15 @@ export const fetchWatchlater = async (
   recentChanges?: WatchlaterChanges,
 ): Promise<WatchlaterSnapshot> => {
   const uid = requireAccount()
-  const snapshot: PendingWatchlaterSnapshot = { uid, changes: new Map(), signal }
+  const snapshot = beginWatchlaterRead()
   const now = Date.now()
   recentChanges?.forEach((change, aid) => {
-    if (change.expiresAt > now) {
+    if (change.expiresAt > now && watchlaterList.includes(aid) === change.queued) {
       snapshot.changes.set(aid, change)
     } else {
       recentChanges.delete(aid)
     }
   })
-  pendingSnapshots.add(snapshot)
   try {
     const data = await request('web', uid, signal)
     requireAccount(uid)
@@ -153,25 +128,20 @@ export const fetchWatchlater = async (
     ]
     const total = Number(data.count)
     const count = Number.isSafeInteger(total) && total >= aids.length ? total : aids.length
-    const sharedAids = new Set(aids)
+    const received = new Set(aids)
     for (const [aid, change] of snapshot.changes) {
       // Only a read started with this exact change can acknowledge the write.
-      if (sharedAids.has(aid) === change.queued && recentChanges?.get(aid) === change) {
+      if (received.has(aid) === change.queued && recentChanges?.get(aid) === change) {
         recentChanges.delete(aid)
       }
-      if (change.queued) {
-        sharedAids.add(aid)
-      } else {
-        sharedAids.delete(aid)
-      }
     }
-    watchlaterList.splice(0, watchlaterList.length, ...sharedAids)
+    const sharedAids = snapshot.commit(received)
     // Callers supplying local changes need the same reconciled list and count as the cache.
     return recentChanges
       ? { aids: [...sharedAids], count: count + sharedAids.size - aids.length }
       : { aids, count }
   } finally {
-    pendingSnapshots.delete(snapshot)
+    snapshot.close()
   }
 }
 const pauseBetweenRequests = (signal?: AbortSignal) =>
@@ -216,7 +186,11 @@ export const setWatchlaterVideo = async (
     signal,
     new URLSearchParams({ aid: String(aid), csrf }),
   )
-  reflectWatchlaterChange(aid, queued, uid, signal)
+  requireAccount(uid)
+  if (signal?.aborted) {
+    throw abortError()
+  }
+  confirmWatchlaterChange(aid, queued)
 }
 
 export const addWatchlaterVideo = (aid: number, signal?: AbortSignal, expectedUid?: string) =>

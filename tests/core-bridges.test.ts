@@ -145,7 +145,10 @@ test('default registration batches writes while respecting migration protection 
     GM_setValue: (key: string) => writes.push(key),
     require: (name: string) =>
       name === './read'
-        ? { canPersistSettingsGroup: () => writable }
+        ? {
+            canPersistSettingsGroup: () => writable,
+            persistSettingsEdits: (key: string) => writes.push(key),
+          }
         : { settingsInternalState: { settingsLoaded: true, internalSettings: settings } },
   })
   api.registeredListeners.set('components', [(value: number) => notifications.push(value)])
@@ -378,6 +381,7 @@ test('distribution metadata shares one update channel and version exceeds the pr
   const manifest = JSON.parse(readFileSync('src/core/distribution-manifest.json', 'utf8'))
   const { Version } = load('src/core/version.ts', { require: () => ({}) })
   assert.equal(new Version(common.version).greaterThan(new Version('4.3.0.2')), true)
+  assert.equal(new Version(common.version).greaterThan(new Version('4.3.1')), true)
   assert.ok(['master', 'beta'].includes(manifest.branch))
   for (const file of [
     'src/client/bilibili-evolved.meta.json',

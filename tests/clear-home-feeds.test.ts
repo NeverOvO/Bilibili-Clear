@@ -406,6 +406,33 @@ class Media extends EventTarget {
   ended = false
 }
 
+test('closing a paused tab cannot restamp an old sample, but an intentional rewind is saved', async () => {
+  const env = progressEnvironment()
+  const media = new Media()
+  media.duration = 900
+  media.currentTime = 60
+  env.setMedia(media)
+  const store = env.api.createProgressStore()
+  store.startTracking()
+  await tick()
+  media.dispatchEvent(new Event('timeupdate'))
+  media.paused = true
+  media.dispatchEvent(new Event('pause'))
+  const key = 'bilibiliClear.watchProgress.v1.1'
+  env.saved.set(key, { version: 1, records: [progress(480, 900, { updatedAt: Date.now() })] })
+  env.doc.visibilityState = 'hidden'
+  env.doc.dispatchEvent(new Event('visibilitychange'))
+  media.dispatchEvent(new Event('timeupdate'))
+  media.dispatchEvent(new Event('pause'))
+  env.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(env.saved.get(key).records[0].position, 480)
+  media.currentTime = 20
+  media.dispatchEvent(new Event('timeupdate'))
+  media.dispatchEvent(new Event('pause'))
+  assert.equal(env.saved.get(key).records[0].position, 20)
+  store.dispose()
+})
+
 test('a replacement media element cannot inherit readiness/completion evidence from the previous element', async () => {
   const env = progressEnvironment()
   const first = new Media()
@@ -434,14 +461,125 @@ test('a replacement media element cannot inherit readiness/completion evidence f
   store.dispose()
 })
 
+const loadWatchlater = (ajax = {}, getUID = () => '1') =>
+  load(
+    path.relative(folder, 'src/components/video/watchlater.ts'),
+    {
+      '@/core/utils': { getUID, getCsrf: () => 'local-test-csrf' },
+      '@/core/utils/log': { logError: () => undefined },
+      '@/core/ajax': ajax,
+    },
+    { requestIdleCallback: () => undefined },
+  ) as typeof import('../src/components/video/watchlater')
+
+test('a late shared list cannot restore a confirmed removal or lose a concurrent addition', async () => {
+  const old = deferred<unknown>()
+  const api = loadWatchlater({
+    getJsonWithCredentials: () => old.promise,
+    postTextWithCredentials: async () => '{"code":0}',
+  })
+  const shared = api.watchlaterList
+  shared.push(1, 2)
+  const reading = api.getWatchlaterList(true)
+  await tick()
+  assert.equal(await api.updateWatchlater(2, false), true)
+  assert.equal(await api.toggleWatchlater(3, true), undefined)
+  old.resolve({ code: 0, data: { list: [{ aid: 1 }, { aid: 2 }, { aid: 4 }] } })
+  assert.deepEqual(plain(await reading), [{ aid: 1 }, { aid: 4 }])
+  assert.equal(api.watchlaterList, shared)
+  assert.deepEqual(plain(shared), [1, 4, 3])
+})
+
+test('a later successful read wins, but a rejected toggle never hides an item', async () => {
+  const old = deferred<unknown>()
+  let count = 0
+  const api = loadWatchlater({
+    getJsonWithCredentials: () =>
+      ++count === 1 ? old.promise : { code: 0, data: { list: [{ aid: 2 }] } },
+    postTextWithCredentials: async () => '{"code":-1}',
+  })
+  const reading = api.getWatchlaterList()
+  await tick()
+  assert.deepEqual(plain(await api.getWatchlaterList()), [2])
+  assert.equal(await api.updateWatchlater(2, false), false)
+  old.resolve({ code: 0, data: { list: null, count: 0 } })
+  assert.deepEqual(plain(await reading), [2])
+  assert.deepEqual(plain(api.watchlaterList), [2])
+})
+
+test('a list and a toggle from another account cannot change the current account', async () => {
+  const old = deferred<unknown>()
+  const write = deferred<string>()
+  let uid = '1'
+  let writes = 0
+  const api = loadWatchlater(
+    {
+      getJsonWithCredentials: () =>
+        uid === '1' ? old.promise : { code: 0, data: { list: [{ aid: 2 }] } },
+      postTextWithCredentials: () => {
+        writes++
+        return write.promise
+      },
+    },
+    () => uid,
+  )
+  const reading = api.getWatchlaterList(true)
+  const adding = api.updateWatchlater(7, true)
+  await tick()
+  uid = '2'
+  await api.getWatchlaterList()
+  old.resolve({ code: 0, data: { list: [{ aid: 3 }] } })
+  write.resolve('{"code":0}')
+  assert.deepEqual(plain(await reading), [])
+  assert.equal(await adding, false)
+  assert.deepEqual(plain(api.watchlaterList), [2])
+  uid = ''
+  assert.equal(await api.updateWatchlater(7, true), false)
+  assert.deepEqual(plain(api.watchlaterList), [])
+  assert.equal(writes, 1)
+})
+
+test('core and feed list reads both observe changes confirmed by the other entry point', async () => {
+  const coreRead = deferred<unknown>()
+  const feedRead = deferred<unknown>()
+  const core = loadWatchlater({
+    getJsonWithCredentials: () => coreRead.promise,
+    postTextWithCredentials: async () => '{"code":0}',
+  })
+  const feed = load(
+    'watchlater.ts',
+    {
+      '@/core/utils': { getCsrf: () => 'local-test-csrf' },
+      '@/components/video/watchlater': core,
+    },
+    {
+      window: timers,
+      fetch: async (url: string) =>
+        url.endsWith('/web') ? { ok: true, json: () => feedRead.promise } : response(null),
+    },
+  )
+  const recent = new Map()
+  const first = core.getWatchlaterList()
+  await feed.setWatchlaterVideo(7, true)
+  recent.set(7, { queued: true, expiresAt: Date.now() + 30000 })
+  coreRead.resolve({ code: 0, data: { list: null, count: 0 } })
+  assert.deepEqual(plain(await first), [7])
+  const second = feed.fetchWatchlater(undefined, recent)
+  await core.updateWatchlater(7, false)
+  feedRead.resolve({ code: 0, data: { list: [{ aid: 7 }], count: 1 } })
+  assert.deepEqual(plain(await second), { aids: [], count: 0 })
+  assert.deepEqual(plain(core.watchlaterList), [])
+})
+
 test('an old watch-later snapshot cannot erase a confirmed single addition in the shared cache', async () => {
-  const shared: number[] = []
+  const core = loadWatchlater()
+  const shared = core.watchlaterList
   const old = deferred<unknown>()
   const api = load(
     'watchlater.ts',
     {
       '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
-      '@/components/video/watchlater': { watchlaterList: shared },
+      '@/components/video/watchlater': core,
     },
     {
       window: timers,
@@ -453,17 +591,19 @@ test('an old watch-later snapshot cannot erase a confirmed single addition in th
   await api.addWatchlaterVideo(7)
   old.resolve({ code: 0, data: { count: 1, list: [{ aid: 6 }] } })
   assert.deepEqual(plain(await reading), { count: 1, aids: [6] })
-  assert.deepEqual(shared, [6, 7])
+  assert.deepEqual(plain(shared), [6, 7])
 })
 
 test('watch-later removal retries the same video and keeps other entries intact', async () => {
-  const shared = [9]
+  const core = loadWatchlater()
+  const shared = core.watchlaterList
+  shared.push(9)
   const writes: string[] = []
   const api = load(
     'watchlater.ts',
     {
       '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
-      '@/components/video/watchlater': { watchlaterList: shared },
+      '@/components/video/watchlater': core,
     },
     {
       window: timers,
@@ -482,13 +622,13 @@ test('watch-later removal retries the same video and keeps other entries intact'
     },
   )
   await api.setWatchlaterVideo(7, true)
-  assert.deepEqual(shared, [9, 7])
+  assert.deepEqual(plain(shared), [9, 7])
   await assert.rejects(api.setWatchlaterVideo(7, false), /稍后重试/)
-  assert.deepEqual(shared, [9, 7])
+  assert.deepEqual(plain(shared), [9, 7])
   await api.setWatchlaterVideo(7, false)
-  assert.deepEqual(shared, [9])
+  assert.deepEqual(plain(shared), [9])
   await api.setWatchlaterVideo(7, true)
-  assert.deepEqual(shared, [9, 7])
+  assert.deepEqual(plain(shared), [9, 7])
   assert.deepEqual(
     writes,
     ['add', 'del', 'del', 'add'].map(action => `/x/v2/history/toview/${action}`),
@@ -496,7 +636,9 @@ test('watch-later removal retries the same video and keeps other entries intact'
 })
 
 test('a watch-later list read started before a toggle cannot acknowledge the later removal', async () => {
-  const shared = [9]
+  const core = loadWatchlater()
+  const shared = core.watchlaterList
+  shared.push(9)
   const recentChanges = new Map()
   const first = deferred<unknown>()
   let reads = 0
@@ -504,7 +646,7 @@ test('a watch-later list read started before a toggle cannot acknowledge the lat
     'watchlater.ts',
     {
       '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
-      '@/components/video/watchlater': { watchlaterList: shared },
+      '@/components/video/watchlater': core,
     },
     {
       window: timers,
@@ -531,7 +673,7 @@ test('a watch-later list read started before a toggle cannot acknowledge the lat
   const removed = { aids: [9], count: 1 }
   assert.deepEqual(plain(await reading), removed)
   assert.deepEqual(plain(await api.fetchWatchlater(undefined, recentChanges)), removed)
-  assert.deepEqual(shared, [9])
+  assert.deepEqual(plain(shared), [9])
   assert.deepEqual(plain(await api.fetchWatchlater(undefined, recentChanges)), removed)
   assert.equal(recentChanges.size, 0)
 })
@@ -542,7 +684,7 @@ test('watch-later batch skips existing items and submits latest publications fir
     'watchlater.ts',
     {
       '@/core/utils': { getUID: () => '1', getCsrf: () => 'local-test-csrf' },
-      '@/components/video/watchlater': { watchlaterList: [] },
+      '@/components/video/watchlater': loadWatchlater(),
     },
     {
       window: {

@@ -367,6 +367,100 @@ const feedEnvironment = () => {
   }
 }
 
+test('failed refresh on page two keeps the previous cursor, selection and reading position', async () => {
+  const { view, following } = feedEnvironment()
+  const old = [post()]
+  view.items = old
+  view.offset = 'older'
+  view.pagesLoaded = 9
+  view.hasMore = false
+  view.selectedBvids = ['chosen']
+  view.selectionMode = true
+  view.scrollPositions = { video: 123, post: 456 }
+  const offsets: string[] = []
+  following.fetchFollowingPage = async (offset: string) => {
+    offsets.push(offset)
+    if (offset) {
+      throw new Error('offline')
+    }
+    return { accountId: '1', items: [post({ id: 'fresh' })], offset: 'next', hasMore: true }
+  }
+  await view.reload()
+  assert.deepEqual(offsets, ['', 'next'])
+  assert.equal(view.items, old)
+  assert.equal(view.offset, 'older')
+  assert.equal(view.pagesLoaded, 9)
+  assert.equal(view.hasMore, false)
+  assert.equal(view.retryRefresh, true)
+  assert.equal(view.loading, false)
+  assert.deepEqual(view.selectedBvids, ['chosen'])
+  assert.equal(view.selectionMode, true)
+  assert.deepEqual(view.scrollPositions, { video: 123, post: 456 })
+})
+
+test('all folded originals are available with their links and original days', () => {
+  const { view } = feedEnvironment()
+  const text = '京东点击领取红包。'.repeat(12)
+  const a = post({ text, postContentStatus: 'resolved' })
+  const b = post({
+    ...a,
+    id: '1002',
+    url: 'https://t.bilibili.com/1002',
+    timestamp: a.timestamp - 86400000,
+  })
+  view.items = [a, b]
+  assert.equal(view.filteredPosts.folded.length, 1)
+  assert.equal(view.foldedPostDays.length, 2)
+  assert.equal(view.foldedPostDays[1].items[0].url, b.url)
+  assert.equal(view.foldedPostMeta[a.id], view.foldedPostMeta[b.id])
+})
+
+test('search removal uses the selected aid, handles rejection and ignores duplicate clicks', async () => {
+  const calls: [number, boolean][] = []
+  let accepted = false
+  const component = load(
+    '../custom-navbar/watchlater/NavbarWatchlater.vue',
+    {
+      '@/core/settings': {},
+      '@/core/utils/formatters': {},
+      '@/core/utils/log': {},
+      '@/components/video/watchlater': {
+        updateWatchlater: async (aid: number, add: boolean) => {
+          calls.push([aid, add])
+          return accepted
+        },
+      },
+      '@/ui': {},
+      '../mixins': {},
+    },
+    { Vue: { extend: (value: unknown) => value } },
+  ).default
+  const view = {
+    cards: [
+      { aid: 1, title: 'a', upName: '' },
+      { aid: 2, title: 'b', upName: '' },
+    ],
+    search: 'b',
+    removing: new Set(),
+    listRevision: 0,
+  }
+  const remove = () => component.methods.remove.call(view, 2)
+  assert.equal(component.computed.filteredCards.call(view)[0].aid, 2)
+  await remove()
+  assert.equal(view.cards.length, 2)
+  accepted = true
+  await Promise.all([remove(), remove()])
+  assert.deepEqual(calls, [
+    [2, false],
+    [2, false],
+  ])
+  assert.deepEqual(
+    view.cards.map(card => card.aid),
+    [1],
+  )
+  assert.equal(component.computed.filteredCards.call(view).length, 0)
+})
+
 test('hiding the feed preserves successful details waiting for the render batch', () => {
   const { view } = feedEnvironment()
   view.items = [post()]

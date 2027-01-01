@@ -407,6 +407,7 @@ export default {
       hasMore: true,
       loading: false,
       error: '',
+      retryRefresh: false,
       pagesLoaded: 0,
       started: false,
       historyLoading: false,
@@ -537,14 +538,15 @@ export default {
       return groupDays(this.filteredPosts.visible)
     },
     foldedPostDays() {
-      return groupDays(this.filteredPosts.folded.map(group => group.representative))
+      // Keep the original timeline even when one group spans multiple dates.
+      const ids = new Set(Object.keys(this.foldedPostMeta))
+      return groupDays(this.posts.filter((item: FollowingItem) => ids.has(item.id)))
     },
     foldedPostMeta(): Record<string, string> {
       return Object.fromEntries(
-        this.filteredPosts.folded.map(group => [
-          group.representative.id,
-          group.reasons.join(' · '),
-        ]),
+        this.filteredPosts.folded.flatMap(group =>
+          group.items.map((item: FollowingItem) => [item.id, group.reasons.join(' · ')]),
+        ),
       )
     },
     duplicatePostCount(): number {
@@ -1484,6 +1486,85 @@ export default {
       }
     },
     reload() {
+      if (this.accountId && (getUID() || '') === this.accountId && this.items.length) {
+        return this.refreshPages()
+      }
+      this.resetFeed()
+      this.ensureStarted()
+      this.$nextTick(this.restoreScroll)
+      return undefined
+    },
+    async refreshPages() {
+      if (!this.viewActive || this.disposed || this.loading || this.batchBusy) {
+        return
+      }
+      const controller = new AbortController()
+      const account = this.accountId
+      const index = createFeedIndex(mergeFollowingItem)
+      let items: readonly FollowingItem[] = []
+      let offset = ''
+      let hasMore = true
+      let pages = 0
+      this.request = controller
+      this.loading = true
+      this.error = ''
+      this.retryRefresh = false
+      try {
+        // Stage the same initial window as ensureStarted. Do not invalidate live cards
+        // or their selection and cursors if a later page in this window fails.
+        while (pages < 4 && hasMore) {
+          const result = await fetchFollowingPage(offset, controller.signal)
+          if (
+            this.request !== controller ||
+            controller.signal.aborted ||
+            this.disposed ||
+            !this.viewActive
+          ) {
+            return
+          }
+          if (result.accountId !== account || (getUID() || '') !== account) {
+            throw new FollowingApiError('登录账号已变化，请刷新动态。', 'account-changed')
+          }
+          items = index.update(items, result.items)
+          hasMore = result.hasMore && result.offset !== offset
+          offset = result.offset
+          pages++
+        }
+        this.resetFeed()
+        this.postRuntime.index = index
+        this.items = items
+        this.offset = offset
+        this.hasMore = hasMore
+        this.pagesLoaded = pages
+        this.started = true
+        this.syncHistory()
+        this.syncWatchlater()
+        this.$nextTick(() => {
+          this.restoreScroll()
+          this.installObservers()
+        })
+      } catch (error) {
+        if (this.request !== controller || controller.signal.aborted || this.disposed) {
+          return
+        }
+        if (
+          (getUID() || '') !== account ||
+          (error instanceof FollowingApiError && ['login', 'account-changed'].includes(error.kind))
+        ) {
+          this.resetFeed()
+        } else {
+          this.retryRefresh = true
+        }
+        this.error = error instanceof Error ? error.message : '读取关注内容失败，请重试。'
+      } finally {
+        if (this.request === controller) {
+          this.request = null
+          this.loading = false
+        }
+      }
+    },
+    resetFeed() {
+      this.retryRefresh = false
       this.lotteryItem = null
       this.cancelSingleRequests()
       window.clearTimeout(this.watchlaterRefreshTimer)
@@ -1536,13 +1617,15 @@ export default {
       this.lastWatchlaterSync = 0
       this.watchlaterError = ''
       this.scrollPositions = { video: 0, post: 0 }
-      this.ensureStarted()
-      this.$nextTick(this.restoreScroll)
     },
     loadMore() {
       this.loadPages(this.section === 'post' && this.lotteryOnly ? 4 : 1)
     },
     retryPages() {
+      if (this.retryRefresh) {
+        this.reload()
+        return
+      }
       this.loadPages(
         this.section === 'post' && this.lotteryOnly ? 4 : Math.max(1, 4 - this.pagesLoaded),
       )
@@ -1554,6 +1637,7 @@ export default {
       const controller = new AbortController()
       this.request = controller
       this.postRuntime.remainingPages = count
+      this.retryRefresh = false
       this.loading = true
       this.error = ''
       this.autoLoadArmed = false

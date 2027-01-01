@@ -4,7 +4,7 @@
 
 Bilibili Clear 让你按天看关注更新，接着看没看完的视频，随时切回 B 站原版首页。所有内置功能随脚本安装，可独立开关。
 
-由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.3.1**，支持评论认证、UID 快速复制和同一用户发言统计。
+由 [NeverOvO](https://github.com/NeverOvO) 维护，基于 [Bilibili Evolved](https://github.com/the1812/Bilibili-Evolved) 开发。当前正式版为 **4.3.2**，修复了多标签页观看进度、设置保存、稍后再看和关注动态中的几个问题。
 
 [安装](#安装) · [功能](#内置功能) · [迁移设置](#迁移已有设置) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/NeverOvO/Bilibili-Clear/issues)
 
@@ -73,7 +73,7 @@ macOS 用户可使用 [Safari 外部采集器](dev-tools/safari-diagnostics/READ
 
 在桌面浏览器中安装脚本管理器后，打开以下链接并完成安装：
 
-**[安装正式版 4.3.1](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
+**[安装正式版 4.3.2](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/master/dist/bilibili-clear.user.js)**
 
 [测试通道 4.3.0 Beta 2](https://raw.githubusercontent.com/NeverOvO/Bilibili-Clear/beta/dist/bilibili-clear.user.js)（使用测试版的用户可点击上方正式版链接覆盖安装，切换至正式通道）
 
@@ -132,7 +132,7 @@ B 站页面结构和接口变化可能影响功能。反馈时请提供页面地
 
 面向桌面端 Chromium / Firefox / Safari，以及 Tampermonkey、Violentmonkey、Stay。Safari / Stay 的组件加载接收者问题已作兼容处理，不同组合的功能表现仍取决于浏览器和脚本管理器能力。
 
-本次改动见 [4.3.1 更新记录](CHANGELOG.md)和[正式版测试与审计记录](doc/release-4.3.1-audit.md)。此前版本的验证范围见 [4.2.1 正式版测试审计记录](doc/release-4.2.1-audit.md)和 [4.2.0 Beta 4 测试记录](doc/release-4.2.0-beta4-audit.md)。移动端不在当前适配范围。
+本次改动见 [4.3.2 更新记录](CHANGELOG.md)和[正式版测试与审计记录](doc/release-4.3.2-audit.md)。此前版本的验证范围见 [4.3.1 正式版测试审计记录](doc/release-4.3.1-audit.md)、[4.2.1 正式版测试审计记录](doc/release-4.2.1-audit.md)和 [4.2.0 Beta 4 测试记录](doc/release-4.2.0-beta4-audit.md)。移动端不在当前适配范围。
 
 ## 开发
 

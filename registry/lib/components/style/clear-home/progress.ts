@@ -485,6 +485,7 @@ export const createProgressStore = () => {
     let armedKey = ''
     let initialBinding = true
     let lastSample: WatchProgress | undefined
+    let samplePending = false
     let sampleUID = ''
     let lastWrite = 0
     let bindingQueued = false
@@ -518,9 +519,10 @@ export const createProgressStore = () => {
       }
     }
     const flush = () => {
-      if (lastSample && ensureAccount() === sampleUID) {
+      if (samplePending && lastSample && ensureAccount() === sampleUID) {
         put(lastSample, sampleUID)
         persist()
+        samplePending = false
         lastWrite = Date.now()
       }
     }
@@ -629,14 +631,25 @@ export const createProgressStore = () => {
       ) {
         return
       }
+      // An idle player can emit timeupdate and pause again while the tab is closing.
+      // Preserve the original sample time so another tab's later seek still wins.
+      const clampedPosition = Math.min(position, duration)
+      if (
+        lastSample?.position === clampedPosition &&
+        !(ended && !lastSample.playbackEnded) &&
+        !(media.ended && !lastSample.playbackEnded)
+      ) {
+        return
+      }
       const partCompleted = ended || reachesCompletion(position, duration)
       const newlyCompleted = partCompleted && !lastSample?.partCompleted
+      samplePending = true
       lastSample = {
         bvid: context.bvid,
         cid: context.cid,
         page: context.page,
         pages: context.pages,
-        position: Math.min(position, duration),
+        position: clampedPosition,
         duration,
         completed: false,
         partCompleted,
@@ -732,11 +745,10 @@ export const createProgressStore = () => {
     videoChange(scheduleBinding, { signal: lifetime.signal })
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
-        sample()
         flush()
       }
     }
-    window.addEventListener('pagehide', pause)
+    window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onVisibility)
     trackingCleanup = () => {
       flush()
@@ -745,7 +757,7 @@ export const createProgressStore = () => {
       cancelTrackingContext = undefined
       observer?.disconnect()
       unbind()
-      window.removeEventListener('pagehide', pause)
+      window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onVisibility)
       trackingCleanup = undefined
     }

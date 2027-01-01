@@ -145,7 +145,10 @@ test('default registration batches writes while respecting migration protection 
     GM_setValue: (key: string) => writes.push(key),
     require: (name: string) =>
       name === './read'
-        ? { canPersistSettingsGroup: () => writable }
+        ? {
+            canPersistSettingsGroup: () => writable,
+            persistSettingsEdits: (key: string) => writes.push(key),
+          }
         : { settingsInternalState: { settingsLoaded: true, internalSettings: settings } },
   })
   api.registeredListeners.set('components', [(value: number) => notifications.push(value)])

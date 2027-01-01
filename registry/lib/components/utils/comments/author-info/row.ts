@@ -116,7 +116,10 @@ export const createAuthorRow = (uid: string, verified: ReturnType<typeof verific
 
   return {
     place(header: HTMLElement) {
-      if (verification && (lastHeader !== header || verification.parentNode !== header.parentNode)) {
+      if (
+        verification &&
+        (lastHeader !== header || verification.parentNode !== header.parentNode)
+      ) {
         header.after(verification)
       }
       lastHeader = header

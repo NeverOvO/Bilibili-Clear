@@ -84,6 +84,38 @@ const loadRead = (storage: Map<string, any>, failKey?: string) => {
   return { api: module.exports, calls }
 }
 
+test('tabs update individual fields without reverting another tab or a staged import', () => {
+  const initial = { nav: { enabled: true, options: { left: 1, right: 2, keep: true } } }
+  const storage = storageFor({ ...defaults(), components: initial })
+  const a = loadRead(storage).api
+  const b = loadRead(storage).api
+  const first = plain(initial)
+  const second = plain(initial)
+  first.nav.options.left = 3
+  a.persistSettingsEdits('components', first, [{ path: ['nav', 'options', 'left'], previous: 1 }])
+  second.nav.options.right = 4
+  b.persistSettingsEdits('components', second, [
+    { path: ['nav', 'options'], previous: initial.nav.options },
+  ])
+  assert.deepEqual(storage.get('components').nav.options, { left: 3, right: 4, keep: true })
+  a.persistSettingsEdits(
+    'components',
+    first,
+    [{ path: ['nav', 'options', 'right'], previous: undefined }],
+    true,
+  )
+  assert.equal(storage.get('components').nav.options.right, 4)
+  Reflect.deleteProperty(first.nav.options, 'keep')
+  a.persistSettingsEdits('components', first, [
+    { path: ['nav', 'options', 'keep'], previous: true },
+  ])
+  assert.deepEqual(storage.get('components').nav.options, { left: 3, right: 4 })
+  storage.set(a.pendingSettingsImportKey, defaults())
+  second.nav.enabled = false
+  b.persistSettingsEdits('components', second, [{ path: ['nav', 'enabled'], previous: true }])
+  assert.equal(storage.get('components').nav.enabled, true)
+})
+
 test('legacy migration preserves explicit choices and migrates aliases without retaining bundled executable copies', () => {
   const migrated = transfer.migrateSettings(legacy() as any, manifest)
   assert.equal(migrated.components.customNavbar.enabled, false)
@@ -160,9 +192,10 @@ test('new defaults only persist the affected group and preserve explicit choices
     ...defaults(),
     components: { example: { enabled: true, options: { colors: ['red'], size: 20 } } },
   })
+  storage.get('components').example.options.newTab = 7
   api.persistInitialSettings(settings)
   assert.deepEqual(calls, ['components'])
   assert.deepEqual(storage.get('components'), {
-    example: { enabled: false, options: { colors: [], size: 20 } },
+    example: { enabled: false, options: { colors: [], size: 20, newTab: 7 } },
   })
 })

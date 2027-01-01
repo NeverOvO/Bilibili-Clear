@@ -23,14 +23,14 @@
     <VLoading v-if="loading"></VLoading>
     <VEmpty v-else-if="!loading && cards.length === 0"></VEmpty>
     <transition-group v-else name="cards" tag="div" class="watchlater-list-content">
-      <div v-for="(card, index) of filteredCards" :key="card.aid" class="watchlater-card">
+      <div v-for="card of filteredCards" :key="card.aid" class="watchlater-card">
         <a class="watchlater-cover-container" target="_blank" :href="card.href">
           <DpiImage
             class="cover"
             :src="card.coverUrl"
             :size="{ width: 130, height: 85 }"
           ></DpiImage>
-          <div class="floating remove" title="移除" @click.prevent="remove(card.aid, index)">
+          <div class="floating remove" title="移除" @click.prevent="remove(card.aid)">
             <VIcon icon="mdi-close" :size="16"></VIcon>
           </div>
           <div class="floating duration">{{ card.durationText }}</div>
@@ -59,11 +59,12 @@
 <script lang="ts">
 import { getComponentSettings } from '@/core/settings'
 import { formatDuration } from '@/core/utils/formatters'
+import { logError } from '@/core/utils/log'
 import {
   watchlaterList,
   getWatchlaterList,
   RawWatchlaterItem,
-  toggleWatchlater,
+  updateWatchlater,
 } from '@/components/video/watchlater'
 import { VLoading, VEmpty, TextBox, VButton, VIcon, DpiImage } from '@/ui'
 import { popperMixin } from '../mixins'
@@ -98,15 +99,28 @@ export default Vue.extend({
     return {
       watchlaterList,
       loading: true,
-      cards: [],
-      filteredCards: [],
+      cards: [] as WatchlaterCard[],
+      removing: new Set<number>(),
+      listRevision: 0,
       search: '',
       redirect: redirect.enabled && redirect.options.navbar,
     }
   },
+  computed: {
+    filteredCards(): WatchlaterCard[] {
+      const search = this.search.toLowerCase()
+      return search
+        ? this.cards.filter(
+            card =>
+              card.title.toLowerCase().includes(search) ||
+              card.upName.toLowerCase().includes(search),
+          )
+        : this.cards
+    },
+  },
   watch: {
     search() {
-      this.updateFilteredCards()
+      this.$el.querySelector('.watchlater-list-content')?.scrollTo(0, 0)
     },
   },
   async created() {
@@ -117,12 +131,15 @@ export default Vue.extend({
     }
   },
   methods: {
-    toggleWatchlater,
     popupRefresh() {
       this.updateList()
     },
     async updateList() {
+      const revision = ++this.listRevision
       const rawList = await getWatchlaterList(true)
+      if (revision !== this.listRevision) {
+        return
+      }
       if (!rawList) {
         this.cards = []
         return
@@ -162,25 +179,23 @@ export default Vue.extend({
         } as WatchlaterCard
       })
       this.cards = cards
-      if (this.search) {
-        this.updateFilteredCards()
-      } else {
-        this.filteredCards = cards
+    },
+    async remove(aid: number) {
+      if (this.removing.has(aid)) {
+        return
+      }
+      this.removing.add(aid)
+      try {
+        if (await updateWatchlater(aid, false)) {
+          this.listRevision++
+          this.cards = this.cards.filter(card => card.aid !== aid)
+        }
+      } catch (error) {
+        logError(error instanceof Error ? error : String(error))
+      } finally {
+        this.removing.delete(aid)
       }
     },
-    async remove(aid: number, index: number) {
-      this.cards.splice(index, 1)
-      await this.toggleWatchlater(aid)
-    },
-    updateFilteredCards: lodash.debounce(function updateFilteredCards() {
-      const search = this.search.toLowerCase()
-      const cardsList = this.$el.querySelector('.watchlater-list-content') as HTMLElement
-      cardsList.scrollTo(0, 0)
-      this.filteredCards = (this.cards as WatchlaterCard[]).filter(
-        card =>
-          card.title.toLowerCase().includes(search) || card.upName.toLowerCase().includes(search),
-      )
-    }, 100),
   },
 })
 </script>

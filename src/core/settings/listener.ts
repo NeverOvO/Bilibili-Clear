@@ -1,9 +1,9 @@
 import { settingsInternalState } from './internal-state'
 import { Property, ValueChangeListener } from './types'
-import { canPersistSettingsGroup } from './read'
+import { canPersistSettingsGroup, persistSettingsEdits, type SettingsEdit } from './read'
 
 export const registeredListeners = new Map<string, ValueChangeListener[]>()
-let pendingGroups: Set<string> | undefined
+let pendingGroups: Map<string, SettingsEdit[]> | undefined
 
 /** Group synchronous default initialization without delaying listeners or ordinary user edits. */
 export const batchSettingsWrites = (update: () => void) => {
@@ -11,16 +11,16 @@ export const batchSettingsWrites = (update: () => void) => {
     update()
     return
   }
-  const changed = new Set<string>()
+  const changed = new Map<string, SettingsEdit[]>()
   pendingGroups = changed
   try {
     update()
   } finally {
     pendingGroups = undefined
-    for (const key of changed) {
+    for (const [key, edits] of changed) {
       if (canPersistSettingsGroup()) {
         try {
-          GM_setValue(key, settingsInternalState.internalSettings[key])
+          persistSettingsEdits(key, settingsInternalState.internalSettings[key], edits, true)
         } catch (error) {
           console.error(`内置功能的默认设置未能写入 ${key}，仅在当前页面生效。`, error)
         }
@@ -38,10 +38,13 @@ export const settingsChangedHandler = (
   if (settingsInternalState.settingsLoaded) {
     if (canPersistSettingsGroup()) {
       const key = prop.toString()
+      const edit = { path: propPath.slice(1), previous: oldValue }
       if (pendingGroups) {
-        pendingGroups.add(key)
+        const edits = pendingGroups.get(key) ?? []
+        edits.push(edit)
+        pendingGroups.set(key, edits)
       } else {
-        GM_setValue(key, settingsInternalState.internalSettings[key])
+        persistSettingsEdits(key, settingsInternalState.internalSettings[key], [edit])
       }
     }
     const path = propPath.join('.')
